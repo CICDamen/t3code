@@ -22,6 +22,7 @@ export type SessionThreadDetail = Pick<
   OrchestrationV2ThreadProjection,
   | "thread"
   | "attempts"
+  | "providerSessions"
   | "providerThreads"
   | "providerTurns"
   | "contextTransfers"
@@ -61,6 +62,9 @@ export interface SessionRow {
   readonly lastActivityAt: string;
   /** Null until the thread's detail has loaded. */
   readonly usage: SessionUsage | null;
+  /** False while the client can't reach the environment; the row is then last-known. */
+  readonly reachable: boolean;
+  /** Whether this client may stop the thread's live provider session. */
   readonly canStop: boolean;
 }
 
@@ -125,6 +129,15 @@ function latestRunTokensOf(
   return tokens;
 }
 
+// Stopping detaches every session; one already stopped or crashed has nothing left to detach.
+function hasLiveProviderSession(detail: SessionThreadDetail | undefined): boolean {
+  return (
+    detail?.providerSessions.some(
+      (session) => session.status !== "stopped" && session.status !== "error",
+    ) ?? false
+  );
+}
+
 function usageOf(
   thread: EnvironmentThreadShell,
   detail: SessionThreadDetail | undefined,
@@ -148,6 +161,7 @@ export function deriveSessionGroups(
     for (const thread of environment.threads) {
       const status = sessionStatusOf(thread);
       if (status === null) continue;
+      const detail = environment.details.get(thread.id);
       rows.push({
         environmentId: environment.environmentId,
         threadId: thread.id,
@@ -158,8 +172,9 @@ export function deriveSessionGroups(
         model: thread.modelSelection.model,
         status,
         lastActivityAt: thread.updatedAt,
-        usage: usageOf(thread, environment.details.get(thread.id)),
-        canStop: environment.reachable && environment.canStop,
+        usage: usageOf(thread, detail),
+        reachable: environment.reachable,
+        canStop: environment.reachable && environment.canStop && hasLiveProviderSession(detail),
       });
     }
     if (rows.length === 0) continue;

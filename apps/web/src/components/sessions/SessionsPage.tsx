@@ -128,11 +128,9 @@ function StopSessionButton({ row }: { readonly row: SessionRow }) {
 function SessionListRow({
   row,
   providerLabel,
-  reachable,
 }: {
   readonly row: SessionRow;
   readonly providerLabel: string;
-  readonly reachable: boolean;
 }) {
   const navigate = useNavigate();
   const gt = useGT();
@@ -144,12 +142,12 @@ function SessionListRow({
   };
   return (
     <li
-      className={`flex items-center gap-2 pr-2 transition-colors ${reachable ? "hover:bg-accent/50" : "opacity-50"}`}
+      className={`flex items-center gap-2 pr-2 transition-colors ${row.reachable ? "hover:bg-accent/50" : "opacity-50"}`}
     >
       <button
         type="button"
         onClick={openThread}
-        disabled={!reachable}
+        disabled={!row.reachable}
         className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 px-4 py-3 text-left text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed"
       >
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -258,7 +256,6 @@ export function SessionsPage() {
                       key={row.threadId}
                       row={row}
                       providerLabel={providerLabel(row)}
-                      reachable={group.reachable}
                     />
                   ))}
                 </ul>

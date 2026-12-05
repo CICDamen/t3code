@@ -22,6 +22,7 @@ function row(overrides: Partial<SessionRow> & Pick<SessionRow, "threadId" | "tit
     status: "working",
     lastActivityAt: "2026-06-20T00:00:00.000Z",
     usage: null,
+    reachable: true,
     canStop: true,
     ...overrides,
   };
@@ -72,6 +73,7 @@ const groups: ReadonlyArray<SessionGroup> = [
         environmentId: offline,
         threadId: ThreadId.make("thread-offline"),
         title: "Refactor auth",
+        reachable: false,
         canStop: false,
       }),
     ],

@@ -1,5 +1,6 @@
 import {
   EnvironmentId,
+  ProviderSessionId,
   ProviderThreadId,
   RunAttemptId,
   RunId,
@@ -35,6 +36,19 @@ function shell(
     latestRunId: RunId.make(`${id}-run`),
     ...overrides,
   });
+}
+
+function detailWithSession(status: "ready" | "running" | "stopped" | "error" | null) {
+  return {
+    ...v2Projection,
+    providerSessions:
+      status === null ? [] : [{ id: ProviderSessionId.make("provider-session"), status }],
+  } as unknown as SessionThreadDetail;
+}
+
+/** Every thread in `threads` has a provider session it can detach. */
+function liveSessions(threads: ReadonlyArray<EnvironmentThreadShell>) {
+  return new Map(threads.map((thread) => [thread.id, detailWithSession("ready")] as const));
 }
 
 function environment(
@@ -191,12 +205,15 @@ describe("deriveSessionGroups", () => {
   });
 
   it("offers stop only in environments that grant it", () => {
+    const operable = [shell("operable", { status: "running" })];
+    const readOnly = [shell("read-only", { status: "running" }, remote)];
     const groups = deriveSessionGroups([
-      environment([shell("operable", { status: "running" })]),
-      environment([shell("read-only", { status: "running" }, remote)], {
+      environment(operable, { details: liveSessions(operable) }),
+      environment(readOnly, {
         environmentId: remote,
         label: "Shared box",
         canStop: false,
+        details: liveSessions(readOnly),
       }),
     ]);
 
@@ -206,12 +223,79 @@ describe("deriveSessionGroups", () => {
     ]);
   });
 
-  it("withholds stop in an unreachable environment", () => {
+  it("withholds stop in an unreachable environment and marks its rows unreachable", () => {
+    const threads = [shell("offline", { status: "running" })];
     const [group] = deriveSessionGroups([
-      environment([shell("offline", { status: "running" })], { reachable: false }),
+      environment(threads, { reachable: false, details: liveSessions(threads) }),
     ]);
 
-    expect(group?.rows.map((row) => [row.title, row.canStop])).toEqual([["offline", false]]);
+    expect(group?.rows.map((row) => [row.title, row.reachable, row.canStop])).toEqual([
+      ["offline", false, false],
+    ]);
+  });
+
+  it("offers stop only while the thread has a live provider session to detach", () => {
+    const threads = [
+      shell("live", { status: "running" }),
+      shell("loading", { status: "running" }),
+      shell("released", { status: "failed" }),
+      shell("crashed", { status: "failed" }),
+      shell("detached", { status: "failed" }),
+    ];
+    const [group] = deriveSessionGroups([
+      environment(threads, {
+        details: new Map([
+          [ThreadId.make("live"), detailWithSession("running")],
+          [ThreadId.make("released"), detailWithSession("stopped")],
+          [ThreadId.make("crashed"), detailWithSession("error")],
+          [ThreadId.make("detached"), detailWithSession(null)],
+        ]),
+      }),
+    ]);
+
+    expect(Object.fromEntries(group?.rows.map((row) => [row.title, row.canStop]) ?? [])).toEqual({
+      live: true,
+      loading: false,
+      released: false,
+      crashed: false,
+      detached: false,
+    });
+  });
+
+  // Stopping detaches the session: the server interrupts the turn and releases its pending
+  // requests, so the shell settles. A failed run stays failed; the shell has no session field.
+  it("drops a thread once its stopped session settles the shell, except one in error", () => {
+    const request = (kind: "command" | "user_input") => ({
+      id: RuntimeRequestId.make(`${kind}-request`),
+      kind,
+      createdAt: v2Now,
+    });
+    const stopped = [
+      shell("was-working", { status: "interrupted", activeRunId: null }),
+      shell("was-approval", { status: "interrupted", pendingRuntimeRequest: null }),
+      shell("was-input", { status: "interrupted", pendingRuntimeRequest: null }),
+      shell("was-error", { status: "failed" }),
+    ];
+    const before = [
+      shell("was-working", { status: "running", activeRunId: RunId.make("was-working-run") }),
+      shell("was-approval", { status: "running", pendingRuntimeRequest: request("command") }),
+      shell("was-input", { status: "running", pendingRuntimeRequest: request("user_input") }),
+      shell("was-error", { status: "failed" }),
+    ];
+    const statuses = (threads: ReadonlyArray<EnvironmentThreadShell>, session: "ready" | null) =>
+      deriveSessionGroups([
+        environment(threads, {
+          details: new Map(threads.map((thread) => [thread.id, detailWithSession(session)])),
+        }),
+      ]).flatMap((group) => group.rows.map((row) => [row.title, row.status, row.canStop]));
+
+    expect(statuses(before, "ready")).toEqual([
+      ["was-working", "working", true],
+      ["was-approval", "approval", true],
+      ["was-input", "input", true],
+      ["was-error", "error", true],
+    ]);
+    expect(statuses(stopped, null)).toEqual([["was-error", "error", false]]);
   });
 
   it("keeps an unreachable environment's last-known rows and restores them on reconnect", () => {
