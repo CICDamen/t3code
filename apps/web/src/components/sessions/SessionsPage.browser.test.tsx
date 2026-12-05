@@ -9,6 +9,7 @@ import { SessionsPage } from "./SessionsPage";
 
 const local = EnvironmentId.make("environment-local");
 const remote = EnvironmentId.make("environment-remote");
+const offline = EnvironmentId.make("environment-offline");
 const codex = ProviderInstanceId.make("codex");
 
 function row(overrides: Partial<SessionRow> & Pick<SessionRow, "threadId" | "title">): SessionRow {
@@ -30,6 +31,7 @@ const groups: ReadonlyArray<SessionGroup> = [
   {
     environmentId: local,
     label: "This Mac",
+    reachable: true,
     rows: [
       row({
         threadId: ThreadId.make("thread-worktree"),
@@ -50,12 +52,26 @@ const groups: ReadonlyArray<SessionGroup> = [
   {
     environmentId: remote,
     label: "Build server",
+    reachable: true,
     rows: [
       row({
         environmentId: remote,
         threadId: ThreadId.make("thread-main"),
         title: "Write docs",
         status: "error",
+        canStop: false,
+      }),
+    ],
+  },
+  {
+    environmentId: offline,
+    label: "Laptop",
+    reachable: false,
+    rows: [
+      row({
+        environmentId: offline,
+        threadId: ThreadId.make("thread-offline"),
+        title: "Refactor auth",
         canStop: false,
       }),
     ],
@@ -115,5 +131,19 @@ describe("SessionsPage", () => {
       input: { threadId: ThreadId.make("thread-worktree") },
     });
     expect(screen.router?.state.location.pathname).toBe("/sessions");
+  });
+
+  it("marks an unreachable environment and disables its rows", async () => {
+    await using screen = await render(<SessionsPage />, { router: "/sessions" });
+
+    const laptop = screen.getByRole("region", { name: "Laptop" });
+    await expect.element(laptop.getByText("Unreachable")).toBeVisible();
+    await expect.element(laptop.getByRole("button", { name: /Refactor auth/ })).toBeDisabled();
+    await expect
+      .element(laptop.getByRole("button", { name: "Stop session" }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("region", { name: "This Mac" }).getByText("Unreachable"))
+      .not.toBeInTheDocument();
   });
 });

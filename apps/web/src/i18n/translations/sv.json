@@ -22294,5 +22294,6 @@
       "plural",
       { "one": [["count"], " pågående session"], "other": [["count"], " pågående sessioner"] }
     ]
-  ]
+  ],
+  "55cde85a7ec7ced5": "Inte nåbar"
 }

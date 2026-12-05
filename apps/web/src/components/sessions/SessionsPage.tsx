@@ -102,9 +102,11 @@ function StopSessionButton({ row }: { readonly row: SessionRow }) {
 function SessionListRow({
   row,
   providerLabel,
+  reachable,
 }: {
   readonly row: SessionRow;
   readonly providerLabel: string;
+  readonly reachable: boolean;
 }) {
   const navigate = useNavigate();
   const gt = useGT();
@@ -115,11 +117,14 @@ function SessionListRow({
     });
   };
   return (
-    <li className="flex items-center gap-2 pr-2 transition-colors hover:bg-accent/50">
+    <li
+      className={`flex items-center gap-2 pr-2 transition-colors ${reachable ? "hover:bg-accent/50" : "opacity-50"}`}
+    >
       <button
         type="button"
         onClick={openThread}
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 px-4 py-3 text-left text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        disabled={!reachable}
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 px-4 py-3 text-left text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed"
       >
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate font-medium">{row.title}</span>
@@ -203,8 +208,15 @@ export function SessionsPage() {
           <div className="min-h-0 flex-1 overflow-y-auto">
             {groups.map((group) => (
               <section key={group.environmentId} aria-label={group.label}>
-                <h2 className="border-b bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground">
+                <h2 className="flex items-center gap-2 border-b bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground">
                   {group.label}
+                  {group.reachable ? null : (
+                    <Badge variant="outline" size="sm">
+                      <T context="an environment the client can't currently connect to">
+                        Unreachable
+                      </T>
+                    </Badge>
+                  )}
                 </h2>
                 <ul className="divide-y border-b">
                   {group.rows.map((row) => (
@@ -212,6 +224,7 @@ export function SessionsPage() {
                       key={row.threadId}
                       row={row}
                       providerLabel={providerLabel(row)}
+                      reachable={group.reachable}
                     />
                   ))}
                 </ul>
