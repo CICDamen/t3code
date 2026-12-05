@@ -22432,5 +22432,27 @@
         "other": [["count"], " más esperan fuera de este filtro."]
       }
     ]
+  ],
+  "5f2942ba69783426": "Abrir sesiones en curso",
+  "27c76a8a24853669": "Esperando aprobación",
+  "e04465c0161aec30": "Esperando respuesta",
+  "cd0d4f92f3d7bb41": "Trabajando",
+  "0bcfbed8d35cbe9b": "Error",
+  "3fc28640c9516d41": "Cargando uso",
+  "2049431cf2d34668": [["percent"], "% de contexto"],
+  "16ba799bcc9a45c8": [["input"], " entrada · ", ["output"], " salida"],
+  "e13121c85b52f04a": "Proyecto desconocido",
+  "dcb5397acf1af2fd": "Ruta de sesiones en curso",
+  "0160669fc656127d": "Checkout principal",
+  "da36d883ff5e0bbf": "Sesiones en curso",
+  "3aa692d07f04c396": "No hay sesiones en curso",
+  "ad41d97552bb934a": "Aquí aparecen los hilos que están trabajando, esperándote o con error.",
+  "27c6a3d4e243866d": "Sesiones en curso",
+  "8cbc45c78b204c6f": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " sesión en curso"], "other": [["count"], " sesiones en curso"] }
+    ]
   ]
 }

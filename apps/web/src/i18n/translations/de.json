@@ -22499,5 +22499,27 @@
         "other": [["count"], " weitere warten außerhalb dieses Filters."]
       }
     ]
+  ],
+  "5f2942ba69783426": "Laufende Sitzungen öffnen",
+  "27c76a8a24853669": "Wartet auf Freigabe",
+  "e04465c0161aec30": "Wartet auf Eingabe",
+  "cd0d4f92f3d7bb41": "Arbeitet",
+  "0bcfbed8d35cbe9b": "Fehler",
+  "3fc28640c9516d41": "Nutzung wird geladen",
+  "2049431cf2d34668": [["percent"], "% Kontext"],
+  "16ba799bcc9a45c8": [["input"], " ein · ", ["output"], " aus"],
+  "e13121c85b52f04a": "Unbekanntes Projekt",
+  "dcb5397acf1af2fd": "Brotkrumen für laufende Sitzungen",
+  "0160669fc656127d": "Haupt-Checkout",
+  "da36d883ff5e0bbf": "Laufende Sitzungen",
+  "3aa692d07f04c396": "Keine laufenden Sitzungen",
+  "ad41d97552bb934a": "Threads, die arbeiten, auf dich warten oder einen Fehler haben, erscheinen hier.",
+  "27c6a3d4e243866d": "Laufende Sitzungen",
+  "8cbc45c78b204c6f": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " laufende Sitzung"], "other": [["count"], " laufende Sitzungen"] }
+    ]
   ]
 }

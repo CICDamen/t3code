@@ -22140,5 +22140,27 @@
         "other": [["count"], " more wait outside this filter."]
       }
     ]
+  ],
+  "5f2942ba69783426": "Open running sessions",
+  "27c76a8a24853669": "Waiting on approval",
+  "e04465c0161aec30": "Waiting on input",
+  "cd0d4f92f3d7bb41": "Working",
+  "0bcfbed8d35cbe9b": "Error",
+  "3fc28640c9516d41": "Loading usage",
+  "2049431cf2d34668": [["percent"], "% context"],
+  "16ba799bcc9a45c8": [["input"], " in · ", ["output"], " out"],
+  "e13121c85b52f04a": "Unknown project",
+  "dcb5397acf1af2fd": "Running sessions breadcrumb",
+  "0160669fc656127d": "Main checkout",
+  "da36d883ff5e0bbf": "Running sessions",
+  "3aa692d07f04c396": "No running sessions",
+  "ad41d97552bb934a": "Threads that are working, waiting on you or in error show up here.",
+  "27c6a3d4e243866d": "Running sessions",
+  "8cbc45c78b204c6f": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " running session"], "other": [["count"], " running sessions"] }
+    ]
   ]
 }

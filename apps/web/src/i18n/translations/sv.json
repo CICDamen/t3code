@@ -22271,5 +22271,27 @@
         "other": [["count"], " till väntar utanför det här filtret."]
       }
     ]
+  ],
+  "5f2942ba69783426": "Öppna pågående sessioner",
+  "27c76a8a24853669": "Väntar på godkännande",
+  "e04465c0161aec30": "Väntar på svar",
+  "cd0d4f92f3d7bb41": "Arbetar",
+  "0bcfbed8d35cbe9b": "Fel",
+  "3fc28640c9516d41": "Läser in användning",
+  "2049431cf2d34668": [["percent"], "% kontext"],
+  "16ba799bcc9a45c8": [["input"], " in · ", ["output"], " ut"],
+  "e13121c85b52f04a": "Okänt projekt",
+  "dcb5397acf1af2fd": "Sökväg för pågående sessioner",
+  "0160669fc656127d": "Huvudutcheckning",
+  "da36d883ff5e0bbf": "Pågående sessioner",
+  "3aa692d07f04c396": "Inga pågående sessioner",
+  "ad41d97552bb934a": "Trådar som arbetar, väntar på dig eller har fel visas här.",
+  "27c6a3d4e243866d": "Pågående sessioner",
+  "8cbc45c78b204c6f": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " pågående session"], "other": [["count"], " pågående sessioner"] }
+    ]
   ]
 }
