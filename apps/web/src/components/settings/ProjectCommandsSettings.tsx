@@ -38,16 +38,22 @@ interface CommandGroups {
 
 const NO_PROVIDERS: ReadonlyArray<ServerProvider> = [];
 
-/** The slash commands and skills each checkout's provider instances offer, as the composer's slash menu lists them. */
+/** The slash commands and skills a checkout's provider instances offer, as the composer's slash menu lists them. */
 export function ProjectCommandsSettings({ members }: { members: ReadonlyArray<CommandsMember> }) {
   const checkouts = members.filter((member) => !member.isScratch);
-  return checkouts.map((member) => (
+  const [pickedCheckoutKey, setPickedCheckoutKey] = useState<string | null>(null);
+  const checkout =
+    checkouts.find((member) => member.physicalProjectKey === pickedCheckoutKey) ??
+    checkouts[0] ??
+    null;
+  if (checkout === null) return null;
+  return (
     <CheckoutCommands
-      key={member.physicalProjectKey}
-      member={member}
-      showCheckout={checkouts.length > 1}
+      member={checkout}
+      checkouts={checkouts}
+      onPickCheckout={setPickedCheckoutKey}
     />
-  ));
+  );
 }
 
 function commandRows(provider: ServerProvider, cwd: string): CommandGroups {
@@ -112,12 +118,18 @@ function CommandGroup({ title, rows }: { title: string; rows: ReadonlyArray<Comm
   );
 }
 
+function checkoutLabel(member: CommandsMember, environmentFallback: string) {
+  return `${member.environmentLabel ?? environmentFallback} · ${member.workspaceRoot}`;
+}
+
 function CheckoutCommands({
   member,
-  showCheckout,
+  checkouts,
+  onPickCheckout,
 }: {
   member: CommandsMember;
-  showCheckout: boolean;
+  checkouts: ReadonlyArray<CommandsMember>;
+  onPickCheckout: (physicalProjectKey: string) => void;
 }) {
   const gt = useGT();
   const providers = (
@@ -133,34 +145,51 @@ function CheckoutCommands({
   });
   if (selected === null) return null;
   const { rows, grouped } = commandRows(selected, member.workspaceRoot);
+  const environmentFallback = gt`Environment`;
 
   return (
     <SettingsSection
       id="project-commands"
       title={gt`Commands`}
       headerAction={
-        <Select
-          value={selected.instanceId}
-          onValueChange={(value) => setPickedId(value as ProviderInstanceId)}
-        >
-          <SelectTrigger size="sm" aria-label={gt`Provider instance`}>
-            <SelectValue>{resolveProviderInstanceDisplayName(selected)}</SelectValue>
-          </SelectTrigger>
-          <SelectPopup>
-            {providers.map((provider) => (
-              <SelectItem key={provider.instanceId} value={provider.instanceId}>
-                {resolveProviderInstanceDisplayName(provider)}
-              </SelectItem>
-            ))}
-          </SelectPopup>
-        </Select>
+        <div className="flex min-w-0 items-center gap-2">
+          {checkouts.length > 1 ? (
+            <Select
+              value={member.physicalProjectKey}
+              onValueChange={(value) => {
+                if (value !== null) onPickCheckout(value);
+              }}
+            >
+              <SelectTrigger size="sm" aria-label={gt`Checkout`} className="min-w-0">
+                <SelectValue>{checkoutLabel(member, environmentFallback)}</SelectValue>
+              </SelectTrigger>
+              <SelectPopup>
+                {checkouts.map((checkout) => (
+                  <SelectItem key={checkout.physicalProjectKey} value={checkout.physicalProjectKey}>
+                    {checkoutLabel(checkout, environmentFallback)}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          ) : null}
+          <Select
+            value={selected.instanceId}
+            onValueChange={(value) => setPickedId(value as ProviderInstanceId)}
+          >
+            <SelectTrigger size="sm" aria-label={gt`Provider instance`}>
+              <SelectValue>{resolveProviderInstanceDisplayName(selected)}</SelectValue>
+            </SelectTrigger>
+            <SelectPopup>
+              {providers.map((provider) => (
+                <SelectItem key={provider.instanceId} value={provider.instanceId}>
+                  {resolveProviderInstanceDisplayName(provider)}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+        </div>
       }
     >
-      {showCheckout ? (
-        <p className="truncate px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
-          {member.environmentLabel ?? gt`Environment`} · {member.workspaceRoot}
-        </p>
-      ) : null}
       {scanning ? (
         <p role="status" className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
           <T>Loading commands…</T>

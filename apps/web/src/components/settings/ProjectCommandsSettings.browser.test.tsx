@@ -71,20 +71,21 @@ function provider(
   };
 }
 
-async function renderCommands(providers: ReadonlyArray<ServerProvider>) {
+const mainCheckout = {
+  physicalProjectKey: "local:/repo/app",
+  environmentId,
+  environmentLabel: null,
+  workspaceRoot,
+};
+
+async function renderCommands(
+  providers: ReadonlyArray<ServerProvider>,
+  members: ReadonlyArray<typeof mainCheckout> = [mainCheckout],
+) {
   state.providers = Atom.make<ReadonlyArray<ServerProvider> | null>(providers).pipe(Atom.keepAlive);
   return render(
     <AppAtomRegistryProvider>
-      <ProjectCommandsSettings
-        members={[
-          {
-            physicalProjectKey: "local:/repo/app",
-            environmentId,
-            environmentLabel: null,
-            workspaceRoot,
-          },
-        ]}
-      />
+      <ProjectCommandsSettings members={members} />
     </AppAtomRegistryProvider>,
   );
 }
@@ -163,5 +164,42 @@ describe("ProjectCommandsSettings", () => {
 
     await expect.element(page.getByText("Loading commands…")).toBeVisible();
     await expect.element(page.getByText("No commands")).not.toBeInTheDocument();
+  });
+
+  it("shows one section with a checkout picker when the project has several checkouts", async () => {
+    state.scanning.clear();
+    const otherRoot = "/repo/app-feature";
+    const claude = provider(claudeId, "claudeAgent", {
+      slashCommands: [{ name: "review" }],
+    });
+    await using screen = await renderCommands(
+      [
+        {
+          ...claude,
+          workspaceSnapshots: [
+            ...(claude.workspaceSnapshots ?? []),
+            {
+              cwd: otherRoot,
+              checkedAt: "2026-12-01T00:00:00.000Z",
+              slashCommands: [{ name: "ship" }],
+              skills: [],
+            },
+          ],
+        },
+      ],
+      [
+        mainCheckout,
+        { ...mainCheckout, physicalProjectKey: `local:${otherRoot}`, workspaceRoot: otherRoot },
+      ],
+    );
+
+    expect(screen.container.querySelectorAll("#project-commands")).toHaveLength(1);
+    await expect.element(page.getByText("/review")).toBeVisible();
+
+    await userEvent.click(page.getByRole("combobox", { name: "Checkout" }));
+    await userEvent.click(page.getByRole("option", { name: new RegExp(otherRoot) }));
+
+    await expect.element(page.getByText("/ship")).toBeVisible();
+    await expect.element(page.getByText("/review")).not.toBeInTheDocument();
   });
 });
