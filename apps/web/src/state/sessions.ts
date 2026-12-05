@@ -8,8 +8,9 @@ import type { ThreadId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 
-import { environmentSummaries } from "./presentation";
+import { environmentPresentations, environmentSummaries } from "./presentation";
 import { environmentProjects } from "./projects";
+import { environmentShell } from "./shell";
 import { environmentThreadShells, environmentThreadStateAtom } from "./threads";
 
 const listedThreadsAtom = Atom.make((get) =>
@@ -39,6 +40,9 @@ const sessionGroupsAtom = Atom.make((get) => {
       return {
         environmentId,
         label,
+        reachable:
+          get(environmentPresentations.connectionPhaseAtom(environmentId)) === "connected" &&
+          get(environmentShell.statusAtom(environmentId)) === "live",
         projects: projects.filter((project) => project.environmentId === environmentId),
         threads: environmentThreads,
         details,

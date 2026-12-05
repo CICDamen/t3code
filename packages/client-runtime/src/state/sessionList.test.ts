@@ -44,6 +44,7 @@ function environment(
   return {
     environmentId: local,
     label: "This Mac",
+    reachable: true,
     projects: [v2Project],
     threads,
     details: new Map(),
@@ -185,6 +186,23 @@ describe("deriveSessionGroups", () => {
           },
         ],
       },
+    ]);
+  });
+
+  it("keeps an unreachable environment's last-known rows and restores them on reconnect", () => {
+    const threads = [shell("working", { status: "running" })];
+    const summarize = (reachable: boolean) =>
+      deriveSessionGroups([environment(threads, { reachable })]).map((group) => ({
+        label: group.label,
+        reachable: group.reachable,
+        rows: group.rows.map((row) => [row.title, row.status]),
+      }));
+
+    expect(summarize(false)).toEqual([
+      { label: "This Mac", reachable: false, rows: [["working", "working"]] },
+    ]);
+    expect(summarize(true)).toEqual([
+      { label: "This Mac", reachable: true, rows: [["working", "working"]] },
     ]);
   });
 });
