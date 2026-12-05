@@ -90,6 +90,12 @@ describe("RPC authorization scopes", () => {
     }
   });
 
+  it("lets thread readers measure their threads' worktrees", () => {
+    expect(requiredScopeForRpcMethod(WS_METHODS.serverGetThreadWorktreeSizes)).toBe(
+      AuthOrchestrationReadScope,
+    );
+  });
+
   it("lets file readers see a task folder and takes source control to add a repository to it", () => {
     expect(requiredScopeForRpcMethod(WS_METHODS.workspaceTaskFolder)).toBe(AuthFilesystemReadScope);
     expect(requiredScopeForRpcMethod(WS_METHODS.workspaceAddTaskFolderRepository)).toBe(
