@@ -98,6 +98,20 @@ export function sessionStatusOf(thread: EnvironmentThreadShell): SessionStatus |
   return null;
 }
 
+/** The badge count: an unreachable environment's rows are last-known, so they don't count. */
+export function countRunningSessions(
+  environments: ReadonlyArray<Pick<SessionListEnvironment, "reachable" | "threads">>,
+): number {
+  let count = 0;
+  for (const environment of environments) {
+    if (!environment.reachable) continue;
+    for (const thread of environment.threads) {
+      if (sessionStatusOf(thread) !== null) count += 1;
+    }
+  }
+  return count;
+}
+
 // Reads the same snapshot the chat view's context meter shows.
 function contextWindowOf(detail: SessionThreadDetail): ContextWindowSnapshot | null {
   const providerThread = detail.providerThreads.find(

@@ -14,6 +14,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { presentThreadShell, type EnvironmentThreadShell } from "./models.ts";
 import { v2Now, v2Project, v2Projection, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import {
+  countRunningSessions,
   deriveSessionGroups,
   type SessionListEnvironment,
   type SessionThreadDetail,
@@ -399,5 +400,19 @@ describe("deriveSessionGroups usage", () => {
     const [group] = deriveSessionGroups([environment([busy()])]);
 
     expect(group?.rows[0]?.usage).toBeNull();
+  });
+});
+
+describe("countRunningSessions", () => {
+  it("counts listed threads in reachable environments only", () => {
+    expect(
+      countRunningSessions([
+        environment([shell("working", { status: "running" }), shell("idle", { status: "idle" })]),
+        environment([shell("stale", { status: "running" }, remote)], {
+          environmentId: remote,
+          reachable: false,
+        }),
+      ]),
+    ).toBe(1);
   });
 });
