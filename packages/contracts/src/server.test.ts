@@ -42,6 +42,14 @@ describe("ServerProvider", () => {
       expect(decodeServerProvider(wire)).toEqual(decoded);
     }
   });
+
+  it("decodes slash commands with and without the builtin flag", () => {
+    const decoded = decodeServerProvider({
+      ...baseProviderSnapshot,
+      slashCommands: [{ name: "compact", builtin: true }, { name: "review" }],
+    });
+    expect(decoded.slashCommands).toEqual([{ name: "compact", builtin: true }, { name: "review" }]);
+  });
 });
 
 describe("provider status deltas", () => {
