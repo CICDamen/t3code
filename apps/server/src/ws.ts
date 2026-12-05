@@ -2905,7 +2905,7 @@ export const layerWsRpc = (
         [WS_METHODS.serverGetStorageCleanupReport]: () => storageCleanup.reports,
         [WS_METHODS.serverGetDatabaseStorage]: () => databaseStorage.status,
         [WS_METHODS.serverGetThreadWorktreeSizes]: (input) =>
-          storageCleanup.measureThreadWorktrees(input.threadIds),
+          storageCleanup.measureThreadWorktreeSizes(input.threadIds),
         [WS_METHODS.serverReclaimDatabaseSpace]: () => databaseStorage.requestReclaim,
         [WS_METHODS.peerLinksList]: (_input) =>
           peerLinks.list.pipe(Effect.map((links) => ({ links }))),

@@ -4865,7 +4865,7 @@ describe("thread worktree sizes", () => {
           shell({ id: ThreadId.make("thread-worktree"), worktreePath: fixture.worktree }),
           shell({ id: ThreadId.make("thread-main"), worktreePath: null }),
         ]);
-        const sizes = yield* fixture.service.measureThreadWorktrees([
+        const sizes = yield* fixture.service.measureThreadWorktreeSizes([
           ThreadId.make("thread-worktree"),
           ThreadId.make("thread-main"),
         ]);
@@ -4887,7 +4887,7 @@ describe("thread worktree sizes", () => {
           }),
           shell({ id: ThreadId.make("thread-worktree"), worktreePath: fixture.worktree }),
         ]);
-        const sizes = yield* fixture.service.measureThreadWorktrees([
+        const sizes = yield* fixture.service.measureThreadWorktreeSizes([
           ThreadId.make("thread-gone"),
           ThreadId.make("thread-worktree"),
         ]);
@@ -4907,7 +4907,9 @@ describe("thread worktree sizes", () => {
           shell({ id: ThreadId.make("thread-a"), worktreePath: fixture.worktree }),
           shell({ id: ThreadId.make("thread-b"), worktreePath: fixture.worktree }),
         ]);
-        const sizes = yield* fixture.service.measureThreadWorktrees([ThreadId.make("thread-b")]);
+        const sizes = yield* fixture.service.measureThreadWorktreeSizes([
+          ThreadId.make("thread-b"),
+        ]);
         expect(sizes.map((size) => size.threadId)).toEqual(["thread-b"]);
       }),
     ),
