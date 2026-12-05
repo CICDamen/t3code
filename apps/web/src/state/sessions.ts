@@ -32,7 +32,9 @@ const runningSessionCountAtom = Atom.make((get) => get(listedThreadsAtom).length
   Atom.withLabel("web-running-session-count"),
 );
 
-// Reading each listed thread's state subscribes to its detail only while the view is open.
+// Detail atoms are shared: on desktop the running-thread keep-alive already holds working rows'
+// streams, so only approval, input and error rows (every row on web) add a subscription, and
+// only while this view is mounted.
 const sessionGroupsAtom = Atom.make((get) => {
   const threads = get(listedThreadsAtom);
   const projects = get(environmentProjects.projectsAtom);
