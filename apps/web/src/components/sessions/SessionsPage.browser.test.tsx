@@ -59,9 +59,13 @@ const groups: ReadonlyArray<SessionGroup> = [
   },
 ];
 
+const diskSizes = vi.hoisted(() => ({ refresh: vi.fn() }));
+
 vi.mock(import("~/state/sessions"), async (original) => ({
   ...(await original()),
   useSessionGroups: () => groups,
+  useSessionDiskSize: () => 3 * 1024 * 1024,
+  useRefreshSessionDiskSizes: () => diskSizes.refresh,
 }));
 vi.mock(import("~/state/environments"), async (original) => ({
   ...(await original()),
@@ -88,5 +92,17 @@ describe("SessionsPage", () => {
 
     await userEvent.click(mac.getByRole("button", { name: /Fix the build/ }));
     expect(screen.router?.state.location.pathname).toBe("/environment-local/thread-worktree");
+  });
+
+  it("shows worktree disk sizes and re-measures them on request", async () => {
+    await using screen = await render(<SessionsPage />, { router: "/sessions" });
+
+    const mac = screen.getByRole("region", { name: "This Mac" });
+    await expect.element(mac.getByLabelText("Disk size")).toHaveTextContent("3.00 MB");
+    const buildServer = screen.getByRole("region", { name: "Build server" });
+    await expect.element(buildServer.getByLabelText("Disk size")).toHaveTextContent("–");
+
+    await userEvent.click(screen.getByRole("button", { name: "Refresh disk sizes" }));
+    expect(diskSizes.refresh).toHaveBeenCalledOnce();
   });
 });

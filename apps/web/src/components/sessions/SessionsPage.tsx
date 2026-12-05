@@ -2,16 +2,22 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { SessionRow, SessionStatus } from "@t3tools/client-runtime/state/session-list";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { ActivityIcon } from "lucide-react";
+import { ActivityIcon, RefreshCwIcon } from "lucide-react";
 
 import { isElectron } from "~/env";
 import { useRelativeTimeState } from "../../hooks/useRelativeTimeState";
+import { formatBytes } from "../../lib/formatBytes";
 import { formatContextWindowTokens } from "../../lib/contextWindow";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import { useEnvironmentProviders } from "../../state/environments";
-import { useSessionGroups } from "../../state/sessions";
+import {
+  useRefreshSessionDiskSizes,
+  useSessionDiskSize,
+  useSessionGroups,
+} from "../../state/sessions";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { Badge } from "../ui/badge";
+import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import { SidebarInset } from "../ui/sidebar";
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../WorkspaceBreadcrumb";
@@ -77,6 +83,27 @@ function SessionUsage({ usage }: { readonly usage: SessionRow["usage"] }) {
   );
 }
 
+function MeasuredDiskSize({ row }: { readonly row: SessionRow }) {
+  const gt = useGT();
+  const bytes = useSessionDiskSize(row);
+  if (bytes === "loading") return <span aria-label={gt`Measuring disk size`}>…</span>;
+  return bytes === null
+    ? gt({ context: "disk size of a worktree that could not be measured" })`Unknown`
+    : formatBytes(bytes);
+}
+
+function SessionDiskSize({ row }: { readonly row: SessionRow }) {
+  const gt = useGT();
+  return (
+    <span
+      aria-label={gt`Disk size`}
+      className="hidden w-16 text-right text-xs tabular-nums text-muted-foreground md:block"
+    >
+      {row.worktreePath === null ? "–" : <MeasuredDiskSize row={row} />}
+    </span>
+  );
+}
+
 function SessionListRow({
   row,
   providerLabel,
@@ -126,6 +153,7 @@ function SessionListRow({
         <span className="w-28 text-right text-xs">
           <SessionUsage usage={row.usage} />
         </span>
+        <SessionDiskSize row={row} />
       </button>
     </li>
   );
@@ -134,6 +162,7 @@ function SessionListRow({
 export function SessionsPage() {
   const gt = useGT();
   const groups = useSessionGroups();
+  const refreshDiskSizes = useRefreshSessionDiskSizes();
   const providersByEnvironment = useEnvironmentProviders();
   const providerLabel = (row: SessionRow) =>
     providersByEnvironment
@@ -155,6 +184,12 @@ export function SessionsPage() {
               </h1>
             </WorkspaceBreadcrumbItem>
           </WorkspaceBreadcrumb>
+          {groups.length === 0 ? null : (
+            <Button variant="outline" size="sm" onClick={refreshDiskSizes}>
+              <RefreshCwIcon />
+              <T>Refresh disk sizes</T>
+            </Button>
+          )}
         </WorkspacePageHeader>
         {groups.length === 0 ? (
           <div className="flex min-h-0 flex-1 items-center justify-center p-6">

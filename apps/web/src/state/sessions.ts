@@ -1,15 +1,18 @@
-import { useAtomValue } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   deriveSessionGroups,
   sessionStatusOf,
+  type SessionRow,
   type SessionThreadDetail,
 } from "@t3tools/client-runtime/state/session-list";
 import type { ThreadId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
+import { useContext } from "react";
 
 import { environmentSummaries } from "./presentation";
 import { environmentProjects } from "./projects";
+import { serverEnvironment } from "./server";
 import { environmentThreadShells, environmentThreadStateAtom } from "./threads";
 
 const listedThreadsAtom = Atom.make((get) =>
@@ -53,4 +56,28 @@ export function useRunningSessionCount() {
 
 export function useSessionGroups() {
   return useAtomValue(sessionGroupsAtom);
+}
+
+const worktreeSizeAtom = (row: Pick<SessionRow, "environmentId" | "threadId">) =>
+  serverEnvironment.threadWorktreeSizes({
+    environmentId: row.environmentId,
+    input: { threadIds: [row.threadId] },
+  });
+
+/** A worktree row's bytes on disk, `null` when they could not be measured. */
+export function useSessionDiskSize(row: SessionRow): number | null | "loading" {
+  const result = useAtomValue(worktreeSizeAtom(row));
+  const sizes = Option.getOrUndefined(AsyncResult.value(result));
+  if (sizes !== undefined) return sizes[0]?.bytes ?? null;
+  return AsyncResult.isFailure(result) ? null : "loading";
+}
+
+export function useRefreshSessionDiskSizes() {
+  const registry = useContext(RegistryContext);
+  const groups = useSessionGroups();
+  return () => {
+    for (const row of groups.flatMap((group) => group.rows)) {
+      if (row.worktreePath !== null) registry.refresh(worktreeSizeAtom(row));
+    }
+  };
 }
