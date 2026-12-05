@@ -22275,6 +22275,7 @@
   "5f2942ba69783426": "Öppna pågående sessioner",
   "27c76a8a24853669": "Väntar på godkännande",
   "e04465c0161aec30": "Väntar på svar",
+  "b3a613904a8ad9df": "Stoppa session",
   "cd0d4f92f3d7bb41": "Arbetar",
   "0bcfbed8d35cbe9b": "Fel",
   "3fc28640c9516d41": "Läser in användning",
@@ -22297,5 +22298,6 @@
       "plural",
       { "one": [["count"], " pågående session"], "other": [["count"], " pågående sessioner"] }
     ]
-  ]
+  ],
+  "55cde85a7ec7ced5": "Inte nåbar"
 }

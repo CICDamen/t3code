@@ -1,5 +1,6 @@
 import type { SessionGroup, SessionRow } from "@t3tools/client-runtime/state/session-list";
 import { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
@@ -8,6 +9,7 @@ import { SessionsPage } from "./SessionsPage";
 
 const local = EnvironmentId.make("environment-local");
 const remote = EnvironmentId.make("environment-remote");
+const offline = EnvironmentId.make("environment-offline");
 const codex = ProviderInstanceId.make("codex");
 
 function row(overrides: Partial<SessionRow> & Pick<SessionRow, "threadId" | "title">): SessionRow {
@@ -20,6 +22,7 @@ function row(overrides: Partial<SessionRow> & Pick<SessionRow, "threadId" | "tit
     status: "working",
     lastActivityAt: "2026-06-20T00:00:00.000Z",
     usage: null,
+    canStop: true,
     ...overrides,
   };
 }
@@ -28,6 +31,7 @@ const groups: ReadonlyArray<SessionGroup> = [
   {
     environmentId: local,
     label: "This Mac",
+    reachable: true,
     rows: [
       row({
         threadId: ThreadId.make("thread-worktree"),
@@ -48,12 +52,27 @@ const groups: ReadonlyArray<SessionGroup> = [
   {
     environmentId: remote,
     label: "Build server",
+    reachable: true,
     rows: [
       row({
         environmentId: remote,
         threadId: ThreadId.make("thread-main"),
         title: "Write docs",
         status: "error",
+        canStop: false,
+      }),
+    ],
+  },
+  {
+    environmentId: offline,
+    label: "Laptop",
+    reachable: false,
+    rows: [
+      row({
+        environmentId: offline,
+        threadId: ThreadId.make("thread-offline"),
+        title: "Refactor auth",
+        canStop: false,
       }),
     ],
   },
@@ -61,6 +80,11 @@ const groups: ReadonlyArray<SessionGroup> = [
 
 const diskSizes = vi.hoisted(() => ({ refresh: vi.fn() }));
 
+const stopSession = vi.hoisted(() => vi.fn());
+vi.mock(import("~/state/use-orchestration-command"), async (original) => ({
+  ...(await original()),
+  useOrchestrationCommand: (() => stopSession) as never,
+}));
 vi.mock(import("~/state/sessions"), async (original) => ({
   ...(await original()),
   useSessionGroups: () => groups,
@@ -104,5 +128,38 @@ describe("SessionsPage", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Refresh disk sizes" }));
     expect(diskSizes.refresh).toHaveBeenCalledOnce();
+  });
+
+  it("stops a session through the session-detach command where the environment allows it", async () => {
+    stopSession.mockResolvedValue(AsyncResult.success({ sequence: 1 }));
+    await using screen = await render(<SessionsPage />, { router: "/sessions" });
+
+    const buildServer = screen.getByRole("region", { name: "Build server" });
+    await expect.element(buildServer.getByText("Write docs")).toBeVisible();
+    await expect
+      .element(buildServer.getByRole("button", { name: "Stop session" }))
+      .not.toBeInTheDocument();
+
+    const mac = screen.getByRole("region", { name: "This Mac" });
+    await userEvent.click(mac.getByRole("button", { name: "Stop session" }));
+    expect(stopSession).toHaveBeenCalledWith({
+      environmentId: local,
+      input: { threadId: ThreadId.make("thread-worktree") },
+    });
+    expect(screen.router?.state.location.pathname).toBe("/sessions");
+  });
+
+  it("marks an unreachable environment and disables its rows", async () => {
+    await using screen = await render(<SessionsPage />, { router: "/sessions" });
+
+    const laptop = screen.getByRole("region", { name: "Laptop" });
+    await expect.element(laptop.getByText("Unreachable")).toBeVisible();
+    await expect.element(laptop.getByRole("button", { name: /Refactor auth/ })).toBeDisabled();
+    await expect
+      .element(laptop.getByRole("button", { name: "Stop session" }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("region", { name: "This Mac" }).getByText("Unreachable"))
+      .not.toBeInTheDocument();
   });
 });

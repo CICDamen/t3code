@@ -22503,6 +22503,7 @@
   "5f2942ba69783426": "Laufende Sitzungen öffnen",
   "27c76a8a24853669": "Wartet auf Freigabe",
   "e04465c0161aec30": "Wartet auf Eingabe",
+  "b3a613904a8ad9df": "Sitzung beenden",
   "cd0d4f92f3d7bb41": "Arbeitet",
   "0bcfbed8d35cbe9b": "Fehler",
   "3fc28640c9516d41": "Nutzung wird geladen",
@@ -22525,5 +22526,6 @@
       "plural",
       { "one": [["count"], " laufende Sitzung"], "other": [["count"], " laufende Sitzungen"] }
     ]
-  ]
+  ],
+  "55cde85a7ec7ced5": "Nicht erreichbar"
 }

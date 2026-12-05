@@ -31,10 +31,14 @@ export type SessionThreadDetail = Pick<
 export interface SessionListEnvironment {
   readonly environmentId: EnvironmentId;
   readonly label: string;
+  /** False while the client can't reach the environment; its rows are then last-known. */
+  readonly reachable: boolean;
   readonly projects: ReadonlyArray<Pick<OrchestrationProjectShell, "id" | "title">>;
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   /** Thread detail for listed threads, keyed by thread id; absent while it loads. */
   readonly details: ReadonlyMap<ThreadId, SessionThreadDetail>;
+  /** Whether this client may stop sessions there; the server still checks. */
+  readonly canStop: boolean;
 }
 
 export interface SessionUsage {
@@ -57,11 +61,13 @@ export interface SessionRow {
   readonly lastActivityAt: string;
   /** Null until the thread's detail has loaded. */
   readonly usage: SessionUsage | null;
+  readonly canStop: boolean;
 }
 
 export interface SessionGroup {
   readonly environmentId: EnvironmentId;
   readonly label: string;
+  readonly reachable: boolean;
   readonly rows: ReadonlyArray<SessionRow>;
 }
 
@@ -153,11 +159,17 @@ export function deriveSessionGroups(
         status,
         lastActivityAt: thread.updatedAt,
         usage: usageOf(thread, environment.details.get(thread.id)),
+        canStop: environment.reachable && environment.canStop,
       });
     }
     if (rows.length === 0) continue;
     rows.sort((left, right) => right.lastActivityAt.localeCompare(left.lastActivityAt));
-    groups.push({ environmentId: environment.environmentId, label: environment.label, rows });
+    groups.push({
+      environmentId: environment.environmentId,
+      label: environment.label,
+      reachable: environment.reachable,
+      rows,
+    });
   }
   return groups;
 }

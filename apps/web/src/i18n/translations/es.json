@@ -22436,6 +22436,7 @@
   "5f2942ba69783426": "Abrir sesiones en curso",
   "27c76a8a24853669": "Esperando aprobación",
   "e04465c0161aec30": "Esperando respuesta",
+  "b3a613904a8ad9df": "Detener sesión",
   "cd0d4f92f3d7bb41": "Trabajando",
   "0bcfbed8d35cbe9b": "Error",
   "3fc28640c9516d41": "Cargando uso",
@@ -22458,5 +22459,6 @@
       "plural",
       { "one": [["count"], " sesión en curso"], "other": [["count"], " sesiones en curso"] }
     ]
-  ]
+  ],
+  "55cde85a7ec7ced5": "Inaccesible"
 }

@@ -44,9 +44,11 @@ function environment(
   return {
     environmentId: local,
     label: "This Mac",
+    reachable: true,
     projects: [v2Project],
     threads,
     details: new Map(),
+    canStop: true,
     ...overrides,
   };
 }
@@ -185,6 +187,47 @@ describe("deriveSessionGroups", () => {
           },
         ],
       },
+    ]);
+  });
+
+  it("offers stop only in environments that grant it", () => {
+    const groups = deriveSessionGroups([
+      environment([shell("operable", { status: "running" })]),
+      environment([shell("read-only", { status: "running" }, remote)], {
+        environmentId: remote,
+        label: "Shared box",
+        canStop: false,
+      }),
+    ]);
+
+    expect(groups.flatMap((group) => group.rows.map((row) => [row.title, row.canStop]))).toEqual([
+      ["operable", true],
+      ["read-only", false],
+    ]);
+  });
+
+  it("withholds stop in an unreachable environment", () => {
+    const [group] = deriveSessionGroups([
+      environment([shell("offline", { status: "running" })], { reachable: false }),
+    ]);
+
+    expect(group?.rows.map((row) => [row.title, row.canStop])).toEqual([["offline", false]]);
+  });
+
+  it("keeps an unreachable environment's last-known rows and restores them on reconnect", () => {
+    const threads = [shell("working", { status: "running" })];
+    const summarize = (reachable: boolean) =>
+      deriveSessionGroups([environment(threads, { reachable })]).map((group) => ({
+        label: group.label,
+        reachable: group.reachable,
+        rows: group.rows.map((row) => [row.title, row.status]),
+      }));
+
+    expect(summarize(false)).toEqual([
+      { label: "This Mac", reachable: false, rows: [["working", "working"]] },
+    ]);
+    expect(summarize(true)).toEqual([
+      { label: "This Mac", reachable: true, rows: [["working", "working"]] },
     ]);
   });
 });
