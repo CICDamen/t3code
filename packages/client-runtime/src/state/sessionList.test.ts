@@ -1,0 +1,184 @@
+import {
+  EnvironmentId,
+  RunId,
+  RuntimeRequestId,
+  ThreadId,
+  type OrchestrationV2ThreadShell,
+} from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
+import { describe, expect, it } from "vite-plus/test";
+
+import { presentThreadShell, type EnvironmentThreadShell } from "./models.ts";
+import { v2Now, v2Project, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
+import { deriveSessionGroups, type SessionListEnvironment } from "./sessionList.ts";
+
+const local = EnvironmentId.make("environment-local");
+const remote = EnvironmentId.make("environment-remote");
+const earlier = DateTime.makeUnsafe("2026-06-20T00:01:00.000Z");
+const later = DateTime.makeUnsafe("2026-06-20T00:05:00.000Z");
+
+function shell(
+  id: string,
+  overrides: Partial<OrchestrationV2ThreadShell> = {},
+  environmentId = local,
+) {
+  return presentThreadShell(environmentId, {
+    ...v2ThreadShell,
+    id: ThreadId.make(id),
+    title: id,
+    latestRunId: RunId.make(`${id}-run`),
+    ...overrides,
+  });
+}
+
+function environment(
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+  overrides: Partial<SessionListEnvironment> = {},
+): SessionListEnvironment {
+  return {
+    environmentId: local,
+    label: "This Mac",
+    projects: [v2Project],
+    threads,
+    details: new Map(),
+    ...overrides,
+  };
+}
+
+describe("deriveSessionGroups", () => {
+  it("lists threads that are working, waiting on the user or in error", () => {
+    const groups = deriveSessionGroups([
+      environment([
+        shell("working", { status: "running", activeRunId: RunId.make("working-run") }),
+        shell("approval", {
+          status: "running",
+          pendingRuntimeRequest: {
+            id: RuntimeRequestId.make("approval-request"),
+            kind: "command",
+            createdAt: v2Now,
+          },
+        }),
+        shell("input", {
+          status: "running",
+          pendingRuntimeRequest: {
+            id: RuntimeRequestId.make("input-request"),
+            kind: "user_input",
+            createdAt: v2Now,
+          },
+        }),
+        shell("failed", { status: "failed" }),
+        shell("idle", { status: "idle" }),
+        shell("completed", { status: "completed" }),
+        shell("never-ran", { latestRunId: null }),
+        shell("archived", { status: "running", archivedAt: v2Now }),
+      ]),
+    ]);
+
+    expect(groups.flatMap((group) => group.rows.map((row) => [row.title, row.status]))).toEqual([
+      ["working", "working"],
+      ["approval", "approval"],
+      ["input", "input"],
+      ["failed", "error"],
+    ]);
+  });
+
+  it("counts background work that holds the run as working", () => {
+    const [group] = deriveSessionGroups([
+      environment([
+        shell("background", {
+          status: "idle",
+          pendingBackgroundTasks: [{ kind: "subagent", taskId: "task-1" }],
+        }),
+        shell("dev-server", {
+          status: "idle",
+          pendingBackgroundTasks: [{ kind: "command", taskId: "task-2" }],
+        }),
+      ]),
+    ]);
+
+    expect(group?.rows.map((row) => [row.title, row.status])).toEqual([["background", "working"]]);
+  });
+
+  it("groups rows by environment with their project, worktree, provider and model", () => {
+    const groups = deriveSessionGroups([
+      environment([
+        shell("main-checkout", { status: "running", updatedAt: earlier }),
+        shell("in-worktree", {
+          status: "running",
+          worktreePath: "/workspace/.t3/worktrees/feature",
+          updatedAt: later,
+        }),
+      ]),
+      environment([], { environmentId: EnvironmentId.make("quiet"), label: "Quiet box" }),
+      environment(
+        [
+          shell(
+            "remote",
+            {
+              status: "failed",
+              modelSelection: { instanceId: v2ThreadShell.providerInstanceId, model: "gpt-5.5" },
+            },
+            remote,
+          ),
+        ],
+        { environmentId: remote, label: "Build server", projects: [] },
+      ),
+    ]);
+
+    expect(
+      groups.map((group) => ({
+        environmentId: group.environmentId,
+        label: group.label,
+        rows: group.rows.map((row) => ({
+          environmentId: row.environmentId,
+          title: row.title,
+          projectTitle: row.projectTitle,
+          worktreePath: row.worktreePath,
+          providerInstanceId: row.providerInstanceId,
+          model: row.model,
+          lastActivityAt: row.lastActivityAt,
+        })),
+      })),
+    ).toEqual([
+      {
+        environmentId: local,
+        label: "This Mac",
+        rows: [
+          {
+            environmentId: local,
+            title: "in-worktree",
+            projectTitle: "Project",
+            worktreePath: "/workspace/.t3/worktrees/feature",
+            providerInstanceId: "codex",
+            model: "gpt-5.4",
+            lastActivityAt: "2026-06-20T00:05:00.000Z",
+          },
+          {
+            environmentId: local,
+            title: "main-checkout",
+            projectTitle: "Project",
+            worktreePath: null,
+            providerInstanceId: "codex",
+            model: "gpt-5.4",
+            lastActivityAt: "2026-06-20T00:01:00.000Z",
+          },
+        ],
+      },
+      {
+        environmentId: remote,
+        label: "Build server",
+        rows: [
+          {
+            environmentId: remote,
+            title: "remote",
+            projectTitle: null,
+            worktreePath: null,
+            providerInstanceId: "codex",
+            model: "gpt-5.5",
+            lastActivityAt: "2026-06-20T00:00:00.000Z",
+          },
+        ],
+      },
+    ]);
+  });
+});
