@@ -36,7 +36,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: workflow-src
-          persist-credentials: false
           sparse-checkout: |
             /sandbox/
           sparse-checkout-cone-mode: false
@@ -47,13 +46,22 @@ jobs:
           ref: ${{ github.event.inputs.ref || github.sha }}
           path: src
           fetch-depth: 0 # build version is derived from git tags
-          persist-credentials: false
-          # .repos/ holds a gitlink without a .gitmodules URL, which breaks checkout's
-          # submodule cleanup (same exclusion as upstream ci.yml). Not needed for the build.
+          # .repos/ holds a gitlink without a .gitmodules URL. With persist-credentials: false,
+          # checkout's immediate auth cleanup runs `git submodule foreach` and fails on it, so we
+          # keep the default and strip the token ourselves in the next step.
+          # (Its post-job cleanup hits the same gitlink but only warns.)
           sparse-checkout: |
             /*
             !/.repos/
           sparse-checkout-cone-mode: false
+
+      - name: Strip checkout credentials (keep the token out of the build context)
+        run: |
+          for d in workflow-src src; do
+            git -C "$d" config --local --unset-all 'http.https://github.com/.extraheader' || true
+            git -C "$d" config --local --name-only --get-regexp '^includeif\.' | xargs -r -n1 git -C "$d" config --local --unset-all || true
+          done
+          ! grep -rqiE 'authorization|extraheader' src/.git/config workflow-src/.git/config
 
       - name: Compute tag
         id: tag
