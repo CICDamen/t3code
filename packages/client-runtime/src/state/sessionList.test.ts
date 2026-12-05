@@ -47,6 +47,7 @@ function environment(
     projects: [v2Project],
     threads,
     details: new Map(),
+    canStop: true,
     ...overrides,
   };
 }
@@ -185,6 +186,22 @@ describe("deriveSessionGroups", () => {
           },
         ],
       },
+    ]);
+  });
+
+  it("offers stop only in environments that grant it", () => {
+    const groups = deriveSessionGroups([
+      environment([shell("operable", { status: "running" })]),
+      environment([shell("read-only", { status: "running" }, remote)], {
+        environmentId: remote,
+        label: "Shared box",
+        canStop: false,
+      }),
+    ]);
+
+    expect(groups.flatMap((group) => group.rows.map((row) => [row.title, row.canStop]))).toEqual([
+      ["operable", true],
+      ["read-only", false],
     ]);
   });
 });

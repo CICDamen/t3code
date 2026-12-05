@@ -4,12 +4,13 @@ import {
   sessionStatusOf,
   type SessionThreadDetail,
 } from "@t3tools/client-runtime/state/session-list";
-import type { ThreadId } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, type ThreadId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { environmentSummaries } from "./presentation";
 import { environmentProjects } from "./projects";
+import { environmentSession, sessionHasScope } from "./session";
 import { environmentThreadShells, environmentThreadStateAtom } from "./threads";
 
 const listedThreadsAtom = Atom.make((get) =>
@@ -42,6 +43,10 @@ const sessionGroupsAtom = Atom.make((get) => {
         projects: projects.filter((project) => project.environmentId === environmentId),
         threads: environmentThreads,
         details,
+        canStop: sessionHasScope(
+          get(environmentSession.sessionStateAtom(environmentId)),
+          AuthOrchestrationOperateScope,
+        ),
       };
     }),
   );

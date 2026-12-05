@@ -35,6 +35,8 @@ export interface SessionListEnvironment {
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   /** Thread detail for listed threads, keyed by thread id; absent while it loads. */
   readonly details: ReadonlyMap<ThreadId, SessionThreadDetail>;
+  /** Whether this client may stop sessions there; the server still checks. */
+  readonly canStop: boolean;
 }
 
 export interface SessionUsage {
@@ -57,6 +59,7 @@ export interface SessionRow {
   readonly lastActivityAt: string;
   /** Null until the thread's detail has loaded. */
   readonly usage: SessionUsage | null;
+  readonly canStop: boolean;
 }
 
 export interface SessionGroup {
@@ -153,6 +156,7 @@ export function deriveSessionGroups(
         status,
         lastActivityAt: thread.updatedAt,
         usage: usageOf(thread, environment.details.get(thread.id)),
+        canStop: environment.canStop,
       });
     }
     if (rows.length === 0) continue;
