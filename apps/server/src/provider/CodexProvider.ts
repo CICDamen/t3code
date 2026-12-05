@@ -1308,7 +1308,7 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
     ),
     skills: snapshot.skills,
     slashCommands: [
-      COMPACT_SLASH_COMMAND,
+      { ...COMPACT_SLASH_COMMAND, builtin: true },
       {
         name: "goal",
         description: "Set a goal Codex keeps working toward until it is done",
