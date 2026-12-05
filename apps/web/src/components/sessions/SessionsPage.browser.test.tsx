@@ -1,5 +1,6 @@
 import type { SessionGroup, SessionRow } from "@t3tools/client-runtime/state/session-list";
 import { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
@@ -20,6 +21,7 @@ function row(overrides: Partial<SessionRow> & Pick<SessionRow, "threadId" | "tit
     status: "working",
     lastActivityAt: "2026-06-20T00:00:00.000Z",
     usage: null,
+    canStop: true,
     ...overrides,
   };
 }
@@ -54,11 +56,17 @@ const groups: ReadonlyArray<SessionGroup> = [
         threadId: ThreadId.make("thread-main"),
         title: "Write docs",
         status: "error",
+        canStop: false,
       }),
     ],
   },
 ];
 
+const stopSession = vi.hoisted(() => vi.fn());
+vi.mock(import("~/state/use-orchestration-command"), async (original) => ({
+  ...(await original()),
+  useOrchestrationCommand: (() => stopSession) as never,
+}));
 vi.mock(import("~/state/sessions"), async (original) => ({
   ...(await original()),
   useSessionGroups: () => groups,
@@ -88,5 +96,24 @@ describe("SessionsPage", () => {
 
     await userEvent.click(mac.getByRole("button", { name: /Fix the build/ }));
     expect(screen.router?.state.location.pathname).toBe("/environment-local/thread-worktree");
+  });
+
+  it("stops a session through the session-detach command where the environment allows it", async () => {
+    stopSession.mockResolvedValue(AsyncResult.success({ sequence: 1 }));
+    await using screen = await render(<SessionsPage />, { router: "/sessions" });
+
+    const buildServer = screen.getByRole("region", { name: "Build server" });
+    await expect.element(buildServer.getByText("Write docs")).toBeVisible();
+    await expect
+      .element(buildServer.getByRole("button", { name: "Stop session" }))
+      .not.toBeInTheDocument();
+
+    const mac = screen.getByRole("region", { name: "This Mac" });
+    await userEvent.click(mac.getByRole("button", { name: "Stop session" }));
+    expect(stopSession).toHaveBeenCalledWith({
+      environmentId: local,
+      input: { threadId: ThreadId.make("thread-worktree") },
+    });
+    expect(screen.router?.state.location.pathname).toBe("/sessions");
   });
 });

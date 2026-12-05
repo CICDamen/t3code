@@ -2,7 +2,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { SessionRow, SessionStatus } from "@t3tools/client-runtime/state/session-list";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { ActivityIcon } from "lucide-react";
+import { ActivityIcon, SquareIcon } from "lucide-react";
 
 import { isElectron } from "~/env";
 import { useRelativeTimeState } from "../../hooks/useRelativeTimeState";
@@ -10,8 +10,11 @@ import { formatContextWindowTokens } from "../../lib/contextWindow";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import { useEnvironmentProviders } from "../../state/environments";
 import { useSessionGroups } from "../../state/sessions";
+import { threadEnvironment } from "../../state/threads";
+import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { Badge } from "../ui/badge";
+import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import { SidebarInset } from "../ui/sidebar";
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../WorkspaceBreadcrumb";
@@ -77,6 +80,25 @@ function SessionUsage({ usage }: { readonly usage: SessionRow["usage"] }) {
   );
 }
 
+function StopSessionButton({ row }: { readonly row: SessionRow }) {
+  const gt = useGT();
+  const stopSession = useOrchestrationCommand(threadEnvironment.stopSession);
+  const label = gt`Stop session`;
+  return (
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      aria-label={label}
+      title={label}
+      onClick={() => {
+        void stopSession({ environmentId: row.environmentId, input: { threadId: row.threadId } });
+      }}
+    >
+      <SquareIcon />
+    </Button>
+  );
+}
+
 function SessionListRow({
   row,
   providerLabel,
@@ -93,11 +115,11 @@ function SessionListRow({
     });
   };
   return (
-    <li>
+    <li className="flex items-center gap-2 pr-2 transition-colors hover:bg-accent/50">
       <button
         type="button"
         onClick={openThread}
-        className="flex w-full cursor-pointer items-center gap-4 px-4 py-3 text-left text-sm transition-colors hover:bg-accent/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 px-4 py-3 text-left text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate font-medium">{row.title}</span>
@@ -127,6 +149,11 @@ function SessionListRow({
           <SessionUsage usage={row.usage} />
         </span>
       </button>
+      {row.canStop ? (
+        <StopSessionButton row={row} />
+      ) : (
+        <span aria-hidden className="size-7 sm:size-6" />
+      )}
     </li>
   );
 }
