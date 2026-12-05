@@ -3,9 +3,11 @@ import {
   countRunningSessions,
   deriveSessionGroups,
   sessionStatusOf,
+  worktreeSizeBatches,
   type SessionGroup,
   type SessionRow,
   type SessionThreadDetail,
+  type WorktreeSizeBatch,
 } from "@t3tools/client-runtime/state/session-list";
 import { arrayElementsEqual } from "@t3tools/client-runtime/state/entities";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
@@ -88,26 +90,74 @@ export function useSessionGroups() {
   return useAtomValue(sessionGroupsAtom);
 }
 
-const worktreeSizeAtom = (row: Pick<SessionRow, "environmentId" | "threadId">) =>
+const worktreeSizeBatchesAtom = Atom.make((get) => {
+  const batches = worktreeSizeBatches(get(listedThreadsAtom));
+  const previous = Option.getOrUndefined(get.self<ReadonlyArray<WorktreeSizeBatch>>());
+  return previous !== undefined && sameBatches(previous, batches) ? previous : batches;
+}).pipe(Atom.withLabel("web-session-worktree-size-batches"));
+
+function sameBatches(
+  left: ReadonlyArray<WorktreeSizeBatch>,
+  right: ReadonlyArray<WorktreeSizeBatch>,
+) {
+  return (
+    left.length === right.length &&
+    left.every(
+      (batch, index) =>
+        batch.environmentId === right[index]?.environmentId &&
+        arrayElementsEqual(batch.threadIds, right[index].threadIds),
+    )
+  );
+}
+
+const worktreeSizeQuery = (batch: WorktreeSizeBatch) =>
   serverEnvironment.threadWorktreeSizes({
-    environmentId: row.environmentId,
-    input: { threadIds: [row.threadId] },
+    environmentId: batch.environmentId,
+    input: { threadIds: batch.threadIds },
   });
 
-/** A worktree row's bytes on disk, `null` when they could not be measured. */
-export function useSessionDiskSize(row: SessionRow): number | null | "loading" {
-  const result = useAtomValue(worktreeSizeAtom(row));
-  const sizes = Option.getOrUndefined(AsyncResult.value(result));
-  if (sizes !== undefined) return sizes[0]?.bytes ?? null;
-  return AsyncResult.isFailure(result) ? null : "loading";
+type WorktreeSizes = ReadonlyMap<ThreadId, number | null>;
+
+// One request per environment. The answer is dropped once the view closes, so opening it
+// re-measures; while it stays open a changed row set keeps showing the last sizes meanwhile.
+const worktreeSizesAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get) => {
+    const results = get(worktreeSizeBatchesAtom)
+      .filter((batch) => batch.environmentId === environmentId)
+      .map((batch) => get(worktreeSizeQuery(batch)));
+    const combined = AsyncResult.map(
+      AsyncResult.all(results),
+      (answers): WorktreeSizes =>
+        new Map(answers.flat().map((size) => [size.threadId, size.bytes] as const)),
+    );
+    if (!AsyncResult.isInitial(combined)) return combined;
+    const previous = Option.flatMap(
+      get.self<AsyncResult.AsyncResult<WorktreeSizes, unknown>>(),
+      AsyncResult.value,
+    );
+    return Option.isSome(previous)
+      ? AsyncResult.success(previous.value, { waiting: true })
+      : combined;
+  }).pipe(Atom.withLabel(`web-session-worktree-sizes:${environmentId}`)),
+);
+
+/** A worktree row's bytes on disk; a success of `null` means the walk could not finish. */
+export function useSessionDiskSize(
+  row: SessionRow,
+): AsyncResult.AsyncResult<number | null, unknown> {
+  const sizes = useAtomValue(worktreeSizesAtom(row.environmentId));
+  if (AsyncResult.isInitial(sizes)) return AsyncResult.initial(true);
+  if (AsyncResult.isFailure(sizes)) return AsyncResult.failure(sizes.cause);
+  const bytes = sizes.value.get(row.threadId);
+  if (bytes !== undefined) return AsyncResult.success(bytes);
+  return sizes.waiting ? AsyncResult.initial(true) : AsyncResult.success(null);
 }
 
 export function useRefreshSessionDiskSizes() {
   const registry = useContext(RegistryContext);
-  const groups = useSessionGroups();
   return () => {
-    for (const row of groups.flatMap((group) => group.rows)) {
-      if (row.worktreePath !== null) registry.refresh(worktreeSizeAtom(row));
+    for (const batch of registry.get(worktreeSizeBatchesAtom)) {
+      registry.refresh(worktreeSizeQuery(batch));
     }
   };
 }

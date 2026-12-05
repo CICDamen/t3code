@@ -80,7 +80,10 @@ const groups: ReadonlyArray<SessionGroup> = [
   },
 ];
 
-const diskSizes = vi.hoisted(() => ({ refresh: vi.fn() }));
+const diskSizes = vi.hoisted(() => ({
+  refresh: vi.fn(),
+  result: null as unknown,
+}));
 
 const stopSession = vi.hoisted(() => vi.fn());
 vi.mock(import("~/state/use-orchestration-command"), async (original) => ({
@@ -90,7 +93,7 @@ vi.mock(import("~/state/use-orchestration-command"), async (original) => ({
 vi.mock(import("~/state/sessions"), async (original) => ({
   ...(await original()),
   useSessionGroups: () => groups,
-  useSessionDiskSize: () => 3 * 1024 * 1024,
+  useSessionDiskSize: (() => diskSizes.result) as never,
   useRefreshSessionDiskSizes: () => diskSizes.refresh,
 }));
 vi.mock(import("~/state/environments"), async (original) => ({
@@ -101,6 +104,7 @@ vi.mock(import("~/state/environments"), async (original) => ({
 
 describe("SessionsPage", () => {
   it("lists sessions by environment and opens a thread from its row", async () => {
+    diskSizes.result = AsyncResult.success(3 * 1024 * 1024);
     await using screen = await render(<SessionsPage />, { router: "/sessions" });
 
     const mac = screen.getByRole("region", { name: "This Mac" });
@@ -121,6 +125,7 @@ describe("SessionsPage", () => {
   });
 
   it("shows worktree disk sizes and re-measures them on request", async () => {
+    diskSizes.result = AsyncResult.success(3 * 1024 * 1024);
     await using screen = await render(<SessionsPage />, { router: "/sessions" });
 
     const mac = screen.getByRole("region", { name: "This Mac" });
@@ -130,6 +135,20 @@ describe("SessionsPage", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Refresh disk sizes" }));
     expect(diskSizes.refresh).toHaveBeenCalledOnce();
+  });
+
+  it("shows a worktree that is still being measured, and one that could not be", async () => {
+    diskSizes.result = AsyncResult.initial(true);
+    {
+      await using screen = await render(<SessionsPage />, { router: "/sessions" });
+      const mac = screen.getByRole("region", { name: "This Mac" });
+      await expect.element(mac.getByLabelText("Measuring disk size")).toBeVisible();
+    }
+
+    diskSizes.result = AsyncResult.success(null);
+    await using screen = await render(<SessionsPage />, { router: "/sessions" });
+    const mac = screen.getByRole("region", { name: "This Mac" });
+    await expect.element(mac.getByLabelText("Disk size")).toHaveTextContent("Unknown");
   });
 
   it("stops a session through the session-detach command where the environment allows it", async () => {

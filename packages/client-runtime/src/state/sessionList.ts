@@ -1,11 +1,12 @@
-import type {
-  EnvironmentId,
-  OrchestrationProjectShell,
-  OrchestrationV2ThreadProjection,
-  ProviderInstanceId,
-  RunAttemptId,
-  RunId,
-  ThreadId,
+import {
+  THREAD_WORKTREE_SIZES_MAX_THREADS,
+  type EnvironmentId,
+  type OrchestrationProjectShell,
+  type OrchestrationV2ThreadProjection,
+  type ProviderInstanceId,
+  type RunAttemptId,
+  type RunId,
+  type ThreadId,
 } from "@t3tools/contracts";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 
@@ -221,4 +222,34 @@ export function deriveSessionGroups(
     );
   }
   return arrayElementsEqual(previous, groups) ? previous : groups;
+}
+
+export interface WorktreeSizeBatch {
+  readonly environmentId: EnvironmentId;
+  readonly threadIds: ReadonlyArray<ThreadId>;
+}
+
+/** One size request per environment for its listed worktree threads, split at the request limit. */
+export function worktreeSizeBatches(
+  threads: ReadonlyArray<Pick<EnvironmentThreadShell, "environmentId" | "id" | "worktreePath">>,
+): ReadonlyArray<WorktreeSizeBatch> {
+  const byEnvironment = new Map<EnvironmentId, ThreadId[]>();
+  for (const thread of threads) {
+    if (thread.worktreePath === null) continue;
+    const threadIds = byEnvironment.get(thread.environmentId) ?? [];
+    threadIds.push(thread.id);
+    byEnvironment.set(thread.environmentId, threadIds);
+  }
+  const batches: WorktreeSizeBatch[] = [];
+  for (const [environmentId, threadIds] of byEnvironment) {
+    // Sorted so the request, and the cached answer keyed on it, don't change with list order.
+    threadIds.sort();
+    for (let start = 0; start < threadIds.length; start += THREAD_WORKTREE_SIZES_MAX_THREADS) {
+      batches.push({
+        environmentId,
+        threadIds: threadIds.slice(start, start + THREAD_WORKTREE_SIZES_MAX_THREADS),
+      });
+    }
+  }
+  return batches;
 }

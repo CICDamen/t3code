@@ -1395,8 +1395,9 @@ export const StorageCleanupReport = Schema.Struct({
 });
 export type StorageCleanupReport = typeof StorageCleanupReport.Type;
 
+export const THREAD_WORKTREE_SIZES_MAX_THREADS = 500;
 export const ThreadWorktreeSizesInput = Schema.Struct({
-  threadIds: Schema.Array(ThreadId).check(Schema.isMaxLength(500)),
+  threadIds: Schema.Array(ThreadId).check(Schema.isMaxLength(THREAD_WORKTREE_SIZES_MAX_THREADS)),
 });
 export type ThreadWorktreeSizesInput = typeof ThreadWorktreeSizesInput.Type;
 /** Threads on the project's main checkout are left out; `bytes` is null when the walk could not finish. */

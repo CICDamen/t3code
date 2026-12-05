@@ -1,6 +1,7 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { SessionRow, SessionStatus } from "@t3tools/client-runtime/state/session-list";
 import { useNavigate } from "@tanstack/react-router";
+import { AsyncResult } from "effect/reactivity";
 import { T, useGT } from "gt-react";
 import { ActivityIcon, RefreshCwIcon, SquareIcon } from "lucide-react";
 import { memo } from "react";
@@ -88,11 +89,11 @@ function SessionUsage({ usage }: { readonly usage: SessionRow["usage"] }) {
 
 function MeasuredDiskSize({ row }: { readonly row: SessionRow }) {
   const gt = useGT();
-  const bytes = useSessionDiskSize(row);
-  if (bytes === "loading") return <span aria-label={gt`Measuring disk size`}>…</span>;
-  return bytes === null
-    ? gt({ context: "disk size of a worktree that could not be measured" })`Unknown`
-    : formatBytes(bytes);
+  const size = useSessionDiskSize(row);
+  if (AsyncResult.isInitial(size)) return <span aria-label={gt`Measuring disk size`}>…</span>;
+  return AsyncResult.isSuccess(size) && size.value !== null
+    ? formatBytes(size.value)
+    : gt({ context: "disk size of a worktree that could not be measured" })`Unknown`;
 }
 
 function SessionDiskSize({ row }: { readonly row: SessionRow }) {

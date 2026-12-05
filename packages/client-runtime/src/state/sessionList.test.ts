@@ -16,6 +16,7 @@ import { v2Now, v2Project, v2Projection, v2ThreadShell } from "./orchestrationV2
 import {
   countRunningSessions,
   deriveSessionGroups,
+  worktreeSizeBatches,
   type SessionListEnvironment,
   type SessionThreadDetail,
 } from "./sessionList.ts";
@@ -414,5 +415,39 @@ describe("countRunningSessions", () => {
         }),
       ]),
     ).toBe(1);
+  });
+});
+
+describe("worktreeSizeBatches", () => {
+  it("asks each environment once for all its worktree threads", () => {
+    const worktree = (id: string, environmentId = local) =>
+      shell(
+        id,
+        { status: "running", worktreePath: `/workspace/.t3/worktrees/${id}` },
+        environmentId,
+      );
+
+    expect(
+      worktreeSizeBatches([
+        worktree("local-b"),
+        shell("main-checkout", { status: "running" }),
+        worktree("remote-a", remote),
+        worktree("local-a"),
+      ]),
+    ).toEqual([
+      { environmentId: local, threadIds: ["local-a", "local-b"] },
+      { environmentId: remote, threadIds: ["remote-a"] },
+    ]);
+  });
+
+  it("splits an environment's threads at the request limit", () => {
+    const threads = Array.from({ length: 501 }, (_, index) =>
+      shell(`thread-${String(index).padStart(3, "0")}`, {
+        status: "running",
+        worktreePath: `/workspace/.t3/worktrees/${index}`,
+      }),
+    );
+
+    expect(worktreeSizeBatches(threads).map((batch) => batch.threadIds.length)).toEqual([500, 1]);
   });
 });
