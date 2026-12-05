@@ -398,6 +398,7 @@ function parseClaudeInitializationCommands(
           name,
           ...(description ? { description } : {}),
           ...(argumentHint ? { input: { hint: argumentHint } } : {}),
+          ...(command.builtin === true ? { builtin: true } : {}),
         } satisfies ServerProviderSlashCommand,
       ];
     }),
@@ -437,6 +438,8 @@ function dedupeSlashCommands(
         : command.input?.hint
           ? { input: { hint: command.input.hint } }
           : {}),
+      // Claude runs the built-in row when a custom command shares its name.
+      ...(command.builtin === true ? { builtin: true } : {}),
     });
   }
 
