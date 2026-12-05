@@ -1,0 +1,56 @@
+import { useAtomValue } from "@effect/atom-react";
+import {
+  deriveSessionGroups,
+  sessionStatusOf,
+  type SessionThreadDetail,
+} from "@t3tools/client-runtime/state/session-list";
+import type { ThreadId } from "@t3tools/contracts";
+import * as Option from "effect/Option";
+import { AsyncResult, Atom } from "effect/reactivity";
+
+import { environmentSummaries } from "./presentation";
+import { environmentProjects } from "./projects";
+import { environmentThreadShells, environmentThreadStateAtom } from "./threads";
+
+const listedThreadsAtom = Atom.make((get) =>
+  get(environmentThreadShells.threadShellsAtom).filter(
+    (thread) => sessionStatusOf(thread) !== null,
+  ),
+).pipe(Atom.withLabel("web-session-list-threads"));
+
+const runningSessionCountAtom = Atom.make((get) => get(listedThreadsAtom).length).pipe(
+  Atom.withLabel("web-running-session-count"),
+);
+
+// Reading each listed thread's state subscribes to its detail only while the view is open.
+const sessionGroupsAtom = Atom.make((get) => {
+  const threads = get(listedThreadsAtom);
+  const projects = get(environmentProjects.projectsAtom);
+  return deriveSessionGroups(
+    get(environmentSummaries.identitiesAtom).map(({ environmentId, label }) => {
+      const environmentThreads = threads.filter((thread) => thread.environmentId === environmentId);
+      const details = new Map<ThreadId, SessionThreadDetail>();
+      for (const thread of environmentThreads) {
+        const state = get(environmentThreadStateAtom(environmentId, thread.id));
+        if (!AsyncResult.isSuccess(state)) continue;
+        const detail = Option.getOrUndefined(state.value.data);
+        if (detail !== undefined) details.set(thread.id, detail);
+      }
+      return {
+        environmentId,
+        label,
+        projects: projects.filter((project) => project.environmentId === environmentId),
+        threads: environmentThreads,
+        details,
+      };
+    }),
+  );
+}).pipe(Atom.withLabel("web-session-groups"));
+
+export function useRunningSessionCount() {
+  return useAtomValue(runningSessionCountAtom);
+}
+
+export function useSessionGroups() {
+  return useAtomValue(sessionGroupsAtom);
+}

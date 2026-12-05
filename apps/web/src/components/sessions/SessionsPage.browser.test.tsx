@@ -1,0 +1,92 @@
+import type { SessionGroup, SessionRow } from "@t3tools/client-runtime/state/session-list";
+import { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
+
+import { render } from "../../../test/render";
+import { SessionsPage } from "./SessionsPage";
+
+const local = EnvironmentId.make("environment-local");
+const remote = EnvironmentId.make("environment-remote");
+const codex = ProviderInstanceId.make("codex");
+
+function row(overrides: Partial<SessionRow> & Pick<SessionRow, "threadId" | "title">): SessionRow {
+  return {
+    environmentId: local,
+    projectTitle: "Project",
+    worktreePath: null,
+    providerInstanceId: codex,
+    model: "gpt-5.4",
+    status: "working",
+    lastActivityAt: "2026-06-20T00:00:00.000Z",
+    usage: null,
+    ...overrides,
+  };
+}
+
+const groups: ReadonlyArray<SessionGroup> = [
+  {
+    environmentId: local,
+    label: "This Mac",
+    rows: [
+      row({
+        threadId: ThreadId.make("thread-worktree"),
+        title: "Fix the build",
+        worktreePath: "/workspace/.t3/worktrees/fix-build",
+        status: "approval",
+        usage: {
+          contextWindow: {
+            usedTokens: 50_000,
+            maxTokens: 200_000,
+            usedPercentage: 25,
+          } as NonNullable<SessionRow["usage"]>["contextWindow"],
+          latestRunTokens: { inputTokens: 1_500, outputTokens: 500 },
+        },
+      }),
+    ],
+  },
+  {
+    environmentId: remote,
+    label: "Build server",
+    rows: [
+      row({
+        environmentId: remote,
+        threadId: ThreadId.make("thread-main"),
+        title: "Write docs",
+        status: "error",
+      }),
+    ],
+  },
+];
+
+vi.mock(import("~/state/sessions"), async (original) => ({
+  ...(await original()),
+  useSessionGroups: () => groups,
+}));
+vi.mock(import("~/state/environments"), async (original) => ({
+  ...(await original()),
+  useEnvironmentProviders: (() =>
+    new Map([[local, [{ instanceId: codex, displayName: "Codex" }]]])) as never,
+}));
+
+describe("SessionsPage", () => {
+  it("lists sessions by environment and opens a thread from its row", async () => {
+    await using screen = await render(<SessionsPage />, { router: "/sessions" });
+
+    const mac = screen.getByRole("region", { name: "This Mac" });
+    await expect.element(mac.getByText("Fix the build")).toBeVisible();
+    await expect.element(mac.getByText("fix-build")).toBeVisible();
+    await expect.element(mac.getByText("Codex")).toBeVisible();
+    await expect.element(mac.getByText("Waiting on approval")).toBeVisible();
+    await expect.element(mac.getByText("25% context")).toBeVisible();
+    await expect.element(mac.getByText("1.5k in · 500 out")).toBeVisible();
+
+    const buildServer = screen.getByRole("region", { name: "Build server" });
+    await expect.element(buildServer.getByText("Main checkout")).toBeVisible();
+    await expect.element(buildServer.getByText("Error")).toBeVisible();
+    await expect.element(buildServer.getByLabelText("Loading usage")).toBeVisible();
+
+    await userEvent.click(mac.getByRole("button", { name: /Fix the build/ }));
+    expect(screen.router?.state.location.pathname).toBe("/environment-local/thread-worktree");
+  });
+});

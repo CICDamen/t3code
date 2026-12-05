@@ -68,7 +68,7 @@ export interface SessionGroup {
 const WORKING_RUNTIME_STATUSES = new Set(["preparing", "queued", "starting", "running", "waiting"]);
 
 /** The status a thread is listed with, or null when the sessions view leaves it out. */
-function sessionStatusOf(thread: EnvironmentThreadShell): SessionStatus | null {
+export function sessionStatusOf(thread: EnvironmentThreadShell): SessionStatus | null {
   if (thread.archivedAt !== null) return null;
   if (thread.hasPendingApprovals || thread.pendingSubagentRequest === "approval") {
     return "approval";

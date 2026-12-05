@@ -1,0 +1,198 @@
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import type { SessionRow, SessionStatus } from "@t3tools/client-runtime/state/session-list";
+import { useNavigate } from "@tanstack/react-router";
+import { T, useGT } from "gt-react";
+import { ActivityIcon } from "lucide-react";
+
+import { isElectron } from "~/env";
+import { useRelativeTimeState } from "../../hooks/useRelativeTimeState";
+import { formatContextWindowTokens } from "../../lib/contextWindow";
+import { workspaceAreaProps } from "../../lib/workspaceFocus";
+import { useEnvironmentProviders } from "../../state/environments";
+import { useSessionGroups } from "../../state/sessions";
+import { buildThreadRouteParams } from "../../threadRoutes";
+import { Badge } from "../ui/badge";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
+import { SidebarInset } from "../ui/sidebar";
+import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../WorkspaceBreadcrumb";
+import { WorkspacePageHeader } from "../WorkspacePageHeader";
+
+const STATUS_VARIANT = {
+  approval: "warning",
+  input: "info",
+  working: "secondary",
+  error: "error",
+} as const satisfies Record<SessionStatus, string>;
+
+function SessionStatusBadge({ status }: { readonly status: SessionStatus }) {
+  const gt = useGT();
+  const label = {
+    approval: gt({ context: "session status" })`Waiting on approval`,
+    input: gt({ context: "session status" })`Waiting on input`,
+    working: gt({ context: "session status" })`Working`,
+    error: gt({ context: "session status" })`Error`,
+  }[status];
+  return <Badge variant={STATUS_VARIANT[status]}>{label}</Badge>;
+}
+
+function LastActivity({ at }: { readonly at: string }) {
+  const relative = useRelativeTimeState(at);
+  return relative.status === "relative" ? relative.label : null;
+}
+
+function worktreeName(path: string) {
+  return path.split(/[\\/]/).findLast((segment) => segment.length > 0) ?? path;
+}
+
+function SessionUsage({ usage }: { readonly usage: SessionRow["usage"] }) {
+  const gt = useGT();
+  if (usage === null) {
+    return (
+      <span className="text-muted-foreground" aria-label={gt`Loading usage`}>
+        …
+      </span>
+    );
+  }
+  const context = usage.contextWindow;
+  const tokens = usage.latestRunTokens;
+  return (
+    <span className="flex flex-col items-end tabular-nums">
+      <span>
+        {context === null
+          ? null
+          : context.usedPercentage === null
+            ? formatContextWindowTokens(context.usedTokens)
+            : gt({ context: "share of the context window in use" })`${{
+                percent: Math.round(context.usedPercentage),
+              }}% context`}
+      </span>
+      {tokens === null ? null : (
+        <span className="text-xs text-muted-foreground">
+          {gt({ context: "input and output tokens of the latest turn" })`${{
+            input: formatContextWindowTokens(tokens.inputTokens),
+          }} in · ${{ output: formatContextWindowTokens(tokens.outputTokens) }} out`}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function SessionListRow({
+  row,
+  providerLabel,
+}: {
+  readonly row: SessionRow;
+  readonly providerLabel: string;
+}) {
+  const navigate = useNavigate();
+  const gt = useGT();
+  const openThread = () => {
+    void navigate({
+      to: "/$environmentId/$threadId",
+      params: buildThreadRouteParams(scopeThreadRef(row.environmentId, row.threadId)),
+    });
+  };
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={openThread}
+        className="flex w-full cursor-pointer items-center gap-4 px-4 py-3 text-left text-sm transition-colors hover:bg-accent/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      >
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate font-medium">{row.title}</span>
+          <span className="truncate text-xs text-muted-foreground">
+            {row.projectTitle ?? gt`Unknown project`}
+            {" · "}
+            {row.worktreePath === null ? (
+              <span>
+                <T context="a thread working in the project folder, not a worktree">
+                  Main checkout
+                </T>
+              </span>
+            ) : (
+              <span>{worktreeName(row.worktreePath)}</span>
+            )}
+          </span>
+        </span>
+        <span className="hidden min-w-0 flex-col text-xs text-muted-foreground sm:flex">
+          <span className="truncate">{providerLabel}</span>
+          <span className="truncate">{row.model}</span>
+        </span>
+        <SessionStatusBadge status={row.status} />
+        <span className="hidden w-16 text-right text-xs text-muted-foreground md:block">
+          <LastActivity at={row.lastActivityAt} />
+        </span>
+        <span className="w-28 text-right text-xs">
+          <SessionUsage usage={row.usage} />
+        </span>
+      </button>
+    </li>
+  );
+}
+
+export function SessionsPage() {
+  const gt = useGT();
+  const groups = useSessionGroups();
+  const providersByEnvironment = useEnvironmentProviders();
+  const providerLabel = (row: SessionRow) =>
+    providersByEnvironment
+      .get(row.environmentId)
+      ?.find((provider) => provider.instanceId === row.providerInstanceId)?.displayName ??
+    row.providerInstanceId;
+
+  return (
+    <SidebarInset
+      {...workspaceAreaProps("sessions", 1)}
+      className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
+    >
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+        <WorkspacePageHeader electron={isElectron} className="border-b">
+          <WorkspaceBreadcrumb ariaLabel={gt`Running sessions breadcrumb`} className="flex-1">
+            <WorkspaceBreadcrumbItem current>
+              <h1 className="truncate">
+                <T>Running sessions</T>
+              </h1>
+            </WorkspaceBreadcrumbItem>
+          </WorkspaceBreadcrumb>
+        </WorkspacePageHeader>
+        {groups.length === 0 ? (
+          <div className="flex min-h-0 flex-1 items-center justify-center p-6">
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <ActivityIcon />
+                </EmptyMedia>
+                <EmptyTitle>
+                  <T>No running sessions</T>
+                </EmptyTitle>
+                <EmptyDescription>
+                  <T>Threads that are working, waiting on you or in error show up here.</T>
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          </div>
+        ) : (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {groups.map((group) => (
+              <section key={group.environmentId} aria-label={group.label}>
+                <h2 className="border-b bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground">
+                  {group.label}
+                </h2>
+                <ul className="divide-y border-b">
+                  {group.rows.map((row) => (
+                    <SessionListRow
+                      key={row.threadId}
+                      row={row}
+                      providerLabel={providerLabel(row)}
+                    />
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        )}
+      </div>
+    </SidebarInset>
+  );
+}
