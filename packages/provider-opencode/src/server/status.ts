@@ -40,6 +40,9 @@ import type { Agent, ProviderListResponse } from "@opencode-ai/sdk/v2";
 import { ServiceUnavailableError } from "@opencode/protocol/errors";
 import * as OpenCodeServerOwner from "./OpenCodeServerOwner.ts";
 
+// OpenCode reports its own and user commands alike, so no command in its list claims to be built-in.
+const { builtin: _builtin, ...OPENCODE_COMPACT_SLASH_COMMAND } = COMPACT_SLASH_COMMAND;
+
 const OPENCODE_PRESENTATION = {
   displayName: "OpenCode",
   showInteractionModeToggle: false,
@@ -463,8 +466,8 @@ export function openCodeSkillsToServerProviderSkills(
 export function openCodeCommandsToServerProviderSlashCommands(
   input: OpenCodeRuntime.OpenCodeInventory["commands"],
 ): ReadonlyArray<ServerProviderSlashCommand> {
-  const commands: ServerProviderSlashCommand[] = [COMPACT_SLASH_COMMAND];
-  const names = new Set([COMPACT_SLASH_COMMAND.name]);
+  const commands: ServerProviderSlashCommand[] = [OPENCODE_COMPACT_SLASH_COMMAND];
+  const names = new Set([OPENCODE_COMPACT_SLASH_COMMAND.name]);
   for (const command of input ?? []) {
     const name = trimOptional(command.name);
     if (!name || names.has(name) || command.source === "skill") continue;
@@ -887,8 +890,8 @@ export function openCode2SkillsToServerProviderSkills(
 export function openCode2CommandsToServerProviderSlashCommands(
   commands: OpenCode2Workspace["commands"],
 ): ReadonlyArray<ServerProviderSlashCommand> {
-  const slashCommands: ServerProviderSlashCommand[] = [COMPACT_SLASH_COMMAND];
-  const names = new Set([COMPACT_SLASH_COMMAND.name]);
+  const slashCommands: ServerProviderSlashCommand[] = [OPENCODE_COMPACT_SLASH_COMMAND];
+  const names = new Set([OPENCODE_COMPACT_SLASH_COMMAND.name]);
   for (const command of commands) {
     const name = trimOptional(command.name);
     if (!name || names.has(name)) continue;
@@ -970,7 +973,7 @@ const checkOpenCode2 = Effect.fn("checkOpenCode2")(function* (
         settings.customModels,
         DEFAULT_OPENCODE_MODEL_CAPABILITIES,
       ),
-      slashCommands: [COMPACT_SLASH_COMMAND],
+      slashCommands: [OPENCODE_COMPACT_SLASH_COMMAND],
       probe: probe("error", "OpenCode could not load its model list."),
     });
   }
@@ -986,7 +989,7 @@ const checkOpenCode2 = Effect.fn("checkOpenCode2")(function* (
     enabled: true,
     checkedAt,
     models: openCode2ProviderModels(settings, result.value),
-    slashCommands: [COMPACT_SLASH_COMMAND],
+    slashCommands: [OPENCODE_COMPACT_SLASH_COMMAND],
     probe:
       result.value.length > 0
         ? probe("ready", openCode2ReadyMessage(version, result.value.length))
