@@ -118,12 +118,41 @@ describe("ProjectCommandsSettings", () => {
     // The skill replaces its same-name command, as in the composer's slash menu.
     await expect.element(page.getByText("/deploy", { exact: true })).not.toBeInTheDocument();
     await expect.element(page.getByText("/machine-only")).not.toBeInTheDocument();
+    // Without a builtin flag the view can't tell the provider's commands from the user's.
+    await expect.element(page.getByRole("group", { name: "Custom" })).not.toBeInTheDocument();
 
     await userEvent.click(page.getByRole("combobox", { name: "Provider instance" }));
     await userEvent.click(page.getByRole("option", { name: "Codex" }));
 
     await expect.element(page.getByText("/goal")).toBeVisible();
     await expect.element(page.getByText("/review")).not.toBeInTheDocument();
+  });
+
+  it("groups commands into Built-in and Custom when the provider reports which is which", async () => {
+    state.scanning.clear();
+    await using _screen = await renderCommands([
+      provider(claudeId, "claudeAgent", {
+        slashCommands: [
+          { name: "compact", builtin: true },
+          { name: "ship", description: "Ship the branch" },
+        ],
+        skills: [
+          {
+            name: "deploy",
+            path: "/repo/app/.claude/skills/deploy/SKILL.md",
+            enabled: true,
+          },
+        ],
+      }),
+    ]);
+
+    const builtin = page.getByRole("group", { name: "Built-in" });
+    const custom = page.getByRole("group", { name: "Custom" });
+    await expect.element(builtin.getByText("/compact")).toBeVisible();
+    await expect.element(builtin.getByText("/ship")).not.toBeInTheDocument();
+    await expect.element(custom.getByText("/ship")).toBeVisible();
+    await expect.element(custom.getByText("/skill:deploy")).toBeVisible();
+    await expect.element(custom.getByText("/compact")).not.toBeInTheDocument();
   });
 
   it("shows a loading state instead of an empty list while the workspace is scanned", async () => {

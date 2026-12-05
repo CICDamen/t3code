@@ -9,7 +9,7 @@ import {
 import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
 import type { ProviderInstanceId, ServerProvider } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import type { SidebarProjectGroupMember } from "../../sidebarProjectGrouping";
 import { serverEnvironment } from "../../state/server";
@@ -27,6 +27,13 @@ interface CommandRow {
   readonly label: string;
   readonly description: string | undefined;
   readonly hint: string | undefined;
+  readonly builtin: boolean;
+}
+
+interface CommandGroups {
+  readonly rows: ReadonlyArray<CommandRow>;
+  /** Whether the provider reports which commands it ships, so rows can split into Built-in and Custom. */
+  readonly grouped: boolean;
 }
 
 const NO_PROVIDERS: ReadonlyArray<ServerProvider> = [];
@@ -43,7 +50,7 @@ export function ProjectCommandsSettings({ members }: { members: ReadonlyArray<Co
   ));
 }
 
-function commandRows(provider: ServerProvider, cwd: string): ReadonlyArray<CommandRow> {
+function commandRows(provider: ServerProvider, cwd: string): CommandGroups {
   const skills = dedupeProviderSkillsByName(
     resolveProviderSkillsForCwd(provider, cwd).filter(isProviderSkillUserInvocable),
   );
@@ -51,20 +58,58 @@ function commandRows(provider: ServerProvider, cwd: string): ReadonlyArray<Comma
     resolveProviderSlashCommandsForCwd(provider, cwd),
     skills,
   );
-  return [
-    ...commands.map((command) => ({
-      key: `command:${command.name}`,
-      label: `/${command.name}`,
-      description: command.description,
-      hint: command.input?.hint,
-    })),
-    ...skills.map((skill) => ({
-      key: `skill:${skill.name}`,
-      label: `/skill:${skill.name}`,
-      description: skill.shortDescription ?? skill.description,
-      hint: undefined,
-    })),
-  ];
+  return {
+    grouped: commands.some((command) => command.builtin !== undefined),
+    rows: [
+      ...commands.map((command) => ({
+        key: `command:${command.name}`,
+        label: `/${command.name}`,
+        description: command.description,
+        hint: command.input?.hint,
+        builtin: command.builtin === true,
+      })),
+      ...skills.map((skill) => ({
+        key: `skill:${skill.name}`,
+        label: `/skill:${skill.name}`,
+        description: skill.shortDescription ?? skill.description,
+        hint: undefined,
+        builtin: false,
+      })),
+    ],
+  };
+}
+
+function CommandRows({ rows }: { rows: ReadonlyArray<CommandRow> }) {
+  return rows.map((row) => (
+    <SettingsRow
+      key={row.key}
+      title={
+        <span className="flex min-w-0 items-baseline gap-2">
+          <code className="truncate font-mono">{row.label}</code>
+          {row.hint ? (
+            <code className="truncate font-mono text-xs text-muted-foreground">{row.hint}</code>
+          ) : null}
+        </span>
+      }
+      description={row.description}
+    />
+  ));
+}
+
+function CommandGroup({ title, rows }: { title: string; rows: ReadonlyArray<CommandRow> }) {
+  const headingId = useId();
+  if (rows.length === 0) return null;
+  return (
+    <div role="group" aria-labelledby={headingId}>
+      <h3
+        id={headingId}
+        className="px-3 pt-2.5 pb-1 text-xs font-medium text-muted-foreground sm:px-4"
+      >
+        {title}
+      </h3>
+      <CommandRows rows={rows} />
+    </div>
+  );
 }
 
 function CheckoutCommands({
@@ -87,7 +132,7 @@ function CheckoutCommands({
     instanceId: selected?.instanceId,
   });
   if (selected === null) return null;
-  const rows = commandRows(selected, member.workspaceRoot);
+  const { rows, grouped } = commandRows(selected, member.workspaceRoot);
 
   return (
     <SettingsSection
@@ -124,23 +169,13 @@ function CheckoutCommands({
         <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
           <T>No commands</T>
         </p>
+      ) : grouped ? (
+        <>
+          <CommandGroup title={gt`Built-in`} rows={rows.filter((row) => row.builtin)} />
+          <CommandGroup title={gt`Custom`} rows={rows.filter((row) => !row.builtin)} />
+        </>
       ) : (
-        rows.map((row) => (
-          <SettingsRow
-            key={row.key}
-            title={
-              <span className="flex min-w-0 items-baseline gap-2">
-                <code className="truncate font-mono">{row.label}</code>
-                {row.hint ? (
-                  <code className="truncate font-mono text-xs text-muted-foreground">
-                    {row.hint}
-                  </code>
-                ) : null}
-              </span>
-            }
-            description={row.description}
-          />
-        ))
+        <CommandRows rows={rows} />
       )}
     </SettingsSection>
   );
