@@ -17408,6 +17408,9 @@
   "6cf55bab5d92fa90": "Neu starten und einschalten",
   "cf6dd5eb5d624b4b": "Mikrofone, bevorzugte zuerst",
   "fa38abe377bfcea4": "Gespeichertes Mikrofon",
+  "f9cb01898e611e57": "Provider-Instanz",
+  "7c39f376e9e22567": "Befehle werden geladen…",
+  "18d8005ee6611d62": "Keine Befehle",
   "77ed3a8ee4c895f3": [["name"], " nach oben verschieben"],
   "efea9381e4240de0": [["name"], " nach unten verschieben"],
   "83cae9e2273bb008": [["name"], " vergessen"],
@@ -22496,5 +22499,34 @@
         "other": [["count"], " weitere warten außerhalb dieses Filters."]
       }
     ]
-  ]
+  ],
+  "5f2942ba69783426": "Laufende Sitzungen öffnen",
+  "27c76a8a24853669": "Wartet auf Freigabe",
+  "e04465c0161aec30": "Wartet auf Eingabe",
+  "b3a613904a8ad9df": "Sitzung beenden",
+  "cd0d4f92f3d7bb41": "Arbeitet",
+  "0bcfbed8d35cbe9b": "Fehler",
+  "3fc28640c9516d41": "Nutzung wird geladen",
+  "2049431cf2d34668": [["percent"], "% Kontext"],
+  "16ba799bcc9a45c8": [["input"], " ein · ", ["output"], " aus"],
+  "52553e92eaec2b33": "Speichergröße wird gemessen",
+  "371ec330283e9223": "Unbekannt",
+  "820b247ef306ab2d": "Speichergröße",
+  "e13121c85b52f04a": "Unbekanntes Projekt",
+  "dcb5397acf1af2fd": "Brotkrumen für laufende Sitzungen",
+  "0160669fc656127d": "Haupt-Checkout",
+  "da36d883ff5e0bbf": "Laufende Sitzungen",
+  "13cd33ec76bd94dc": "Speichergrößen aktualisieren",
+  "3aa692d07f04c396": "Keine laufenden Sitzungen",
+  "ad41d97552bb934a": "Threads, die arbeiten, auf dich warten oder einen Fehler haben, erscheinen hier.",
+  "27c6a3d4e243866d": "Laufende Sitzungen",
+  "8cbc45c78b204c6f": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " laufende Sitzung"], "other": [["count"], " laufende Sitzungen"] }
+    ]
+  ],
+  "55cde85a7ec7ced5": "Nicht erreichbar",
+  "960523a9dcf0cff1": "Checkout"
 }

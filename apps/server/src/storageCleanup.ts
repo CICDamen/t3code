@@ -6,7 +6,9 @@ import {
   OrchestrationV2AppThreadJson,
   OrchestrationV2ProviderSessionJson,
   StorageCleanupReportEntry,
+  ThreadWorktreeSizesError,
   trimAsciiWhitespace,
+  type ThreadWorktreeSize,
 } from "@t3tools/contracts";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Schema from "effect/Schema";
@@ -325,6 +327,9 @@ export class StorageCleanup extends Context.Service<
     readonly latestReport: Effect.Effect<StorageCleanupReport | null>;
     readonly reports: Stream.Stream<StorageCleanupReport | null>;
     readonly drain: Effect.Effect<void>;
+    readonly measureThreadWorktreeSizes: (
+      threadIds: ReadonlyArray<ThreadId>,
+    ) => Effect.Effect<ReadonlyArray<ThreadWorktreeSize>, ThreadWorktreeSizesError>;
   }
 >()("t3/storageCleanup") {}
 
@@ -526,6 +531,37 @@ const make = Effect.gen(function* () {
           Effect.succeed({ bytes: null, reason: "worktree could not be fully inspected" }),
       }),
     );
+
+  const measureThreadWorktreeSizes = Effect.fn("StorageCleanup.measureThreadWorktreeSizes")(
+    function* (threadIds: ReadonlyArray<ThreadId>) {
+      const requested = new Set(threadIds);
+      const bindings = (yield* projections
+        .getThreadWorktreePaths({ includeArchived: true })
+        .pipe(Effect.mapError((cause) => new ThreadWorktreeSizesError({ cause })))).filter(
+        (binding) => requested.has(binding.threadId),
+      );
+      // One budget for the whole batch, so many large worktrees can't hold the request open.
+      const deadline = (yield* Clock.currentTimeMillis) + 30_000;
+      const sizes = new Map<string, number | null>();
+      for (const { worktreePath } of bindings) {
+        const key = pathKey(worktreePath);
+        if (sizes.has(key)) continue;
+        const remaining = deadline - (yield* Clock.currentTimeMillis);
+        const measured =
+          remaining > 0
+            ? yield* measureWorktree(worktreePath).pipe(Effect.timeoutOption(remaining))
+            : Option.none();
+        sizes.set(
+          key,
+          Option.match(measured, { onNone: () => null, onSome: (result) => result.bytes }),
+        );
+      }
+      return bindings.map(({ threadId, worktreePath }) => ({
+        threadId,
+        bytes: sizes.get(pathKey(worktreePath)) ?? null,
+      }));
+    },
+  );
 
   // Large snapshots take seconds; use the reader worker instead of blocking the event loop.
   const readThreads = Effect.fn("StorageCleanup.readThreads")(function* () {
@@ -2452,6 +2488,7 @@ const make = Effect.gen(function* () {
     latestReport: SubscriptionRef.get(reportRef),
     reports: SubscriptionRef.changes(reportRef),
     drain: worker.drain,
+    measureThreadWorktreeSizes,
   });
 });
 

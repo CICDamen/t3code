@@ -106,7 +106,9 @@ describe("buildInitialCursorProviderSnapshot", () => {
         enabled,
       });
 
-      expect(provider.slashCommands).toEqual(enabled ? [COMPACT_SLASH_COMMAND] : []);
+      expect(provider.slashCommands).toEqual(
+        enabled ? [{ ...COMPACT_SLASH_COMMAND, builtin: true }] : [],
+      );
     }),
   );
 });

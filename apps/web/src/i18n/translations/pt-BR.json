@@ -17369,6 +17369,9 @@
   "6cf55bab5d92fa90": "Reiniciar e ativar",
   "cf6dd5eb5d624b4b": "Microfones, preferido primeiro",
   "fa38abe377bfcea4": "Microfone salvo",
+  "f9cb01898e611e57": "Instância do provedor",
+  "7c39f376e9e22567": "Carregando comandos…",
+  "18d8005ee6611d62": "Nenhum comando",
   "77ed3a8ee4c895f3": ["Mover ", ["name"], " para cima"],
   "efea9381e4240de0": ["Mover ", ["name"], " para baixo"],
   "83cae9e2273bb008": ["Esquecer ", ["name"]],
@@ -22445,5 +22448,34 @@
         "other": [["count"], " outras aguardam fora deste filtro."]
       }
     ]
-  ]
+  ],
+  "5f2942ba69783426": "Abrir sessões em andamento",
+  "27c76a8a24853669": "Aguardando aprovação",
+  "e04465c0161aec30": "Aguardando resposta",
+  "b3a613904a8ad9df": "Parar sessão",
+  "cd0d4f92f3d7bb41": "Trabalhando",
+  "0bcfbed8d35cbe9b": "Erro",
+  "3fc28640c9516d41": "Carregando uso",
+  "2049431cf2d34668": [["percent"], "% do contexto"],
+  "16ba799bcc9a45c8": [["input"], " entrada · ", ["output"], " saída"],
+  "52553e92eaec2b33": "Medindo o tamanho em disco",
+  "371ec330283e9223": "Desconhecido",
+  "820b247ef306ab2d": "Tamanho em disco",
+  "e13121c85b52f04a": "Projeto desconhecido",
+  "dcb5397acf1af2fd": "Trilha de sessões em andamento",
+  "0160669fc656127d": "Checkout principal",
+  "da36d883ff5e0bbf": "Sessões em andamento",
+  "13cd33ec76bd94dc": "Atualizar tamanhos em disco",
+  "3aa692d07f04c396": "Nenhuma sessão em andamento",
+  "ad41d97552bb934a": "Threads trabalhando, esperando por você ou com erro aparecem aqui.",
+  "27c6a3d4e243866d": "Sessões em andamento",
+  "8cbc45c78b204c6f": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " sessão em andamento"], "other": [["count"], " sessões em andamento"] }
+    ]
+  ],
+  "55cde85a7ec7ced5": "Inacessível",
+  "960523a9dcf0cff1": "Checkout"
 }

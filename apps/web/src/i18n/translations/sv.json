@@ -17226,6 +17226,9 @@
   "6cf55bab5d92fa90": "Starta om och aktivera",
   "cf6dd5eb5d624b4b": "Mikrofoner, föredragen först",
   "fa38abe377bfcea4": "Sparad mikrofon",
+  "f9cb01898e611e57": "Leverantörsinstans",
+  "7c39f376e9e22567": "Läser in kommandon…",
+  "18d8005ee6611d62": "Inga kommandon",
   "77ed3a8ee4c895f3": ["Flytta upp ", ["name"]],
   "efea9381e4240de0": ["Flytta ned ", ["name"]],
   "83cae9e2273bb008": ["Glöm ", ["name"]],
@@ -22268,5 +22271,34 @@
         "other": [["count"], " till väntar utanför det här filtret."]
       }
     ]
-  ]
+  ],
+  "5f2942ba69783426": "Öppna pågående sessioner",
+  "27c76a8a24853669": "Väntar på godkännande",
+  "e04465c0161aec30": "Väntar på svar",
+  "b3a613904a8ad9df": "Stoppa session",
+  "cd0d4f92f3d7bb41": "Arbetar",
+  "0bcfbed8d35cbe9b": "Fel",
+  "3fc28640c9516d41": "Läser in användning",
+  "2049431cf2d34668": [["percent"], "% kontext"],
+  "16ba799bcc9a45c8": [["input"], " in · ", ["output"], " ut"],
+  "52553e92eaec2b33": "Mäter diskstorlek",
+  "371ec330283e9223": "Okänd",
+  "820b247ef306ab2d": "Diskstorlek",
+  "e13121c85b52f04a": "Okänt projekt",
+  "dcb5397acf1af2fd": "Sökväg för pågående sessioner",
+  "0160669fc656127d": "Huvudutcheckning",
+  "da36d883ff5e0bbf": "Pågående sessioner",
+  "13cd33ec76bd94dc": "Uppdatera diskstorlekar",
+  "3aa692d07f04c396": "Inga pågående sessioner",
+  "ad41d97552bb934a": "Trådar som arbetar, väntar på dig eller har fel visas här.",
+  "27c6a3d4e243866d": "Pågående sessioner",
+  "8cbc45c78b204c6f": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " pågående session"], "other": [["count"], " pågående sessioner"] }
+    ]
+  ],
+  "55cde85a7ec7ced5": "Inte nåbar",
+  "960523a9dcf0cff1": "Utcheckning"
 }

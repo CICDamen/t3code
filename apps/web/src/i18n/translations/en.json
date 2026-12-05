@@ -17124,6 +17124,9 @@
   "6cf55bab5d92fa90": "Restart and turn on",
   "cf6dd5eb5d624b4b": "Microphones, preferred first",
   "fa38abe377bfcea4": "Saved microphone",
+  "f9cb01898e611e57": "Provider instance",
+  "7c39f376e9e22567": "Loading commands…",
+  "18d8005ee6611d62": "No commands",
   "77ed3a8ee4c895f3": ["Move ", ["name"], " up"],
   "efea9381e4240de0": ["Move ", ["name"], " down"],
   "83cae9e2273bb008": ["Forget ", ["name"]],
@@ -22137,5 +22140,34 @@
         "other": [["count"], " more wait outside this filter."]
       }
     ]
-  ]
+  ],
+  "5f2942ba69783426": "Open running sessions",
+  "27c76a8a24853669": "Waiting on approval",
+  "e04465c0161aec30": "Waiting on input",
+  "b3a613904a8ad9df": "Stop session",
+  "cd0d4f92f3d7bb41": "Working",
+  "0bcfbed8d35cbe9b": "Error",
+  "3fc28640c9516d41": "Loading usage",
+  "2049431cf2d34668": [["percent"], "% context"],
+  "16ba799bcc9a45c8": [["input"], " in · ", ["output"], " out"],
+  "52553e92eaec2b33": "Measuring disk size",
+  "371ec330283e9223": "Unknown",
+  "820b247ef306ab2d": "Disk size",
+  "e13121c85b52f04a": "Unknown project",
+  "dcb5397acf1af2fd": "Running sessions breadcrumb",
+  "0160669fc656127d": "Main checkout",
+  "da36d883ff5e0bbf": "Running sessions",
+  "13cd33ec76bd94dc": "Refresh disk sizes",
+  "3aa692d07f04c396": "No running sessions",
+  "ad41d97552bb934a": "Threads that are working, waiting on you or in error show up here.",
+  "27c6a3d4e243866d": "Running sessions",
+  "8cbc45c78b204c6f": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " running session"], "other": [["count"], " running sessions"] }
+    ]
+  ],
+  "55cde85a7ec7ced5": "Unreachable",
+  "960523a9dcf0cff1": "Checkout"
 }
