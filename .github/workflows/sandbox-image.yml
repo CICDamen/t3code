@@ -37,6 +37,9 @@ jobs:
         with:
           path: workflow-src
           persist-credentials: false
+          sparse-checkout: |
+            /sandbox/
+          sparse-checkout-cone-mode: false
 
       - name: Checkout T3 source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -45,6 +48,12 @@ jobs:
           path: src
           fetch-depth: 0 # build version is derived from git tags
           persist-credentials: false
+          # .repos/ holds a gitlink without a .gitmodules URL, which breaks checkout's
+          # submodule cleanup (same exclusion as upstream ci.yml). Not needed for the build.
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
 
       - name: Compute tag
         id: tag
