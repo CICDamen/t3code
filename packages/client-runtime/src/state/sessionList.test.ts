@@ -1,5 +1,7 @@
 import {
   EnvironmentId,
+  ProviderThreadId,
+  RunAttemptId,
   RunId,
   RuntimeRequestId,
   ThreadId,
@@ -9,8 +11,12 @@ import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import { presentThreadShell, type EnvironmentThreadShell } from "./models.ts";
-import { v2Now, v2Project, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
-import { deriveSessionGroups, type SessionListEnvironment } from "./sessionList.ts";
+import { v2Now, v2Project, v2Projection, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
+import {
+  deriveSessionGroups,
+  type SessionListEnvironment,
+  type SessionThreadDetail,
+} from "./sessionList.ts";
 
 const local = EnvironmentId.make("environment-local");
 const remote = EnvironmentId.make("environment-remote");
@@ -180,5 +186,75 @@ describe("deriveSessionGroups", () => {
         ],
       },
     ]);
+  });
+});
+
+describe("deriveSessionGroups usage", () => {
+  const providerThreadId = ProviderThreadId.make("provider-thread-current");
+  const latestRunId = RunId.make("busy-run");
+  const earlierRunId = RunId.make("earlier-run");
+  const attempt = (id: string, runId: RunId) => ({ id: RunAttemptId.make(id), runId });
+  const turn = (
+    runAttemptId: string,
+    ordinal: number,
+    usage: { readonly inputTokens: number; readonly outputTokens: number },
+    usedTokens: number,
+  ) => ({
+    providerThreadId,
+    runAttemptId: RunAttemptId.make(runAttemptId),
+    ordinal,
+    tokenUsage: {
+      usedTokens,
+      maxTokens: 200_000,
+      updatedAt: `2026-06-20T00:0${ordinal}:00.000Z`,
+    },
+    turnTokenUsage: {
+      usageScope: "main_agent",
+      usageStatus: "complete",
+      hasSubagents: false,
+      ...usage,
+    },
+  });
+  const detail = {
+    ...v2Projection,
+    thread: { ...v2Projection.thread, activeProviderThreadId: providerThreadId },
+    providerThreads: [{ id: providerThreadId, contextUsage: null, updatedAt: v2Now }],
+    attempts: [
+      attempt("earlier-attempt", earlierRunId),
+      attempt("busy-attempt", latestRunId),
+      attempt("busy-retry", latestRunId),
+    ],
+    providerTurns: [
+      turn("earlier-attempt", 1, { inputTokens: 9_000, outputTokens: 9_000 }, 20_000),
+      turn("busy-attempt", 2, { inputTokens: 1_200, outputTokens: 400 }, 40_000),
+      turn("busy-retry", 3, { inputTokens: 300, outputTokens: 100 }, 50_000),
+    ],
+  } as unknown as SessionThreadDetail;
+
+  const busy = () => shell("busy", { status: "running", latestRunId, activeRunId: latestRunId });
+
+  it("reads context fill and the latest run's tokens from thread detail", () => {
+    const [group] = deriveSessionGroups([
+      environment([busy()], { details: new Map([[ThreadId.make("busy"), detail]]) }),
+    ]);
+    const usage = group?.rows[0]?.usage;
+
+    expect({
+      usedTokens: usage?.contextWindow?.usedTokens,
+      maxTokens: usage?.contextWindow?.maxTokens,
+      usedPercentage: usage?.contextWindow?.usedPercentage,
+      latestRunTokens: usage?.latestRunTokens,
+    }).toEqual({
+      usedTokens: 50_000,
+      maxTokens: 200_000,
+      usedPercentage: 25,
+      latestRunTokens: { inputTokens: 1_500, outputTokens: 500 },
+    });
+  });
+
+  it("leaves usage unknown until thread detail arrives", () => {
+    const [group] = deriveSessionGroups([environment([busy()])]);
+
+    expect(group?.rows[0]?.usage).toBeNull();
   });
 });

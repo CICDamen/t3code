@@ -3,10 +3,17 @@ import type {
   OrchestrationProjectShell,
   OrchestrationV2ThreadProjection,
   ProviderInstanceId,
+  RunAttemptId,
+  RunId,
   ThreadId,
 } from "@t3tools/contracts";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 
+import {
+  deriveLatestContextWindowSnapshot,
+  latestProviderTurnTokenUsage,
+  type ContextWindowSnapshot,
+} from "./contextWindow.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 
 export type SessionStatus = "approval" | "input" | "working" | "error";
@@ -30,6 +37,14 @@ export interface SessionListEnvironment {
   readonly details: ReadonlyMap<ThreadId, SessionThreadDetail>;
 }
 
+export interface SessionUsage {
+  readonly contextWindow: ContextWindowSnapshot | null;
+  readonly latestRunTokens: {
+    readonly inputTokens: number;
+    readonly outputTokens: number;
+  } | null;
+}
+
 export interface SessionRow {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
@@ -40,6 +55,8 @@ export interface SessionRow {
   readonly model: string;
   readonly status: SessionStatus;
   readonly lastActivityAt: string;
+  /** Null until the thread's detail has loaded. */
+  readonly usage: SessionUsage | null;
 }
 
 export interface SessionGroup {
@@ -69,6 +86,50 @@ function sessionStatusOf(thread: EnvironmentThreadShell): SessionStatus | null {
   return null;
 }
 
+// Reads the same snapshot the chat view's context meter shows.
+function contextWindowOf(detail: SessionThreadDetail): ContextWindowSnapshot | null {
+  const providerThread = detail.providerThreads.find(
+    (candidate) => candidate.id === detail.thread.activeProviderThreadId,
+  );
+  return deriveLatestContextWindowSnapshot(
+    detail.visibleTurnItems,
+    latestProviderTurnTokenUsage(detail.providerTurns, detail, providerThread),
+    providerThread,
+  );
+}
+
+function latestRunTokensOf(
+  detail: SessionThreadDetail,
+  latestRunId: RunId | null,
+): SessionUsage["latestRunTokens"] {
+  if (latestRunId === null) return null;
+  const attemptIds = new Set<RunAttemptId>(
+    detail.attempts.flatMap((attempt) => (attempt.runId === latestRunId ? [attempt.id] : [])),
+  );
+  let tokens: { inputTokens: number; outputTokens: number } | null = null;
+  for (const turn of detail.providerTurns) {
+    const usage = turn.turnTokenUsage;
+    if (usage === undefined || turn.runAttemptId === null || !attemptIds.has(turn.runAttemptId)) {
+      continue;
+    }
+    tokens ??= { inputTokens: 0, outputTokens: 0 };
+    tokens.inputTokens += usage.inputTokens ?? 0;
+    tokens.outputTokens += usage.outputTokens ?? 0;
+  }
+  return tokens;
+}
+
+function usageOf(
+  thread: EnvironmentThreadShell,
+  detail: SessionThreadDetail | undefined,
+): SessionUsage | null {
+  if (detail === undefined) return null;
+  return {
+    contextWindow: contextWindowOf(detail),
+    latestRunTokens: latestRunTokensOf(detail, thread.latestRun?.runId ?? null),
+  };
+}
+
 export function deriveSessionGroups(
   environments: ReadonlyArray<SessionListEnvironment>,
 ): ReadonlyArray<SessionGroup> {
@@ -91,6 +152,7 @@ export function deriveSessionGroups(
         model: thread.modelSelection.model,
         status,
         lastActivityAt: thread.updatedAt,
+        usage: usageOf(thread, environment.details.get(thread.id)),
       });
     }
     if (rows.length === 0) continue;
