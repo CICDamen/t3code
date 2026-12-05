@@ -1612,6 +1612,11 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.serverGetStorageCleanupReport,
       idleTtlMs: 0,
     }),
+    /** Measured on request and cached; the server walks each worktree, so sizes are never pushed. */
+    threadWorktreeSizes: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:thread-worktree-sizes",
+      tag: WS_METHODS.serverGetThreadWorktreeSizes,
+    }),
     updateStateAtom,
     settingsValueAtom,
     hiddenThreadTagsAtom,
