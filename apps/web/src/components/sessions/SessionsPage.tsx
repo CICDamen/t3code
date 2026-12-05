@@ -3,6 +3,7 @@ import type { SessionRow, SessionStatus } from "@t3tools/client-runtime/state/se
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { ActivityIcon, RefreshCwIcon, SquareIcon } from "lucide-react";
+import { memo } from "react";
 
 import { isElectron } from "~/env";
 import { useRelativeTimeState } from "../../hooks/useRelativeTimeState";
@@ -125,7 +126,8 @@ function StopSessionButton({ row }: { readonly row: SessionRow }) {
   );
 }
 
-function SessionListRow({
+// Rows keep their identity while unchanged, so one thread's update doesn't re-render the rest.
+const SessionListRow = memo(function SessionListRow({
   row,
   providerLabel,
 }: {
@@ -186,7 +188,7 @@ function SessionListRow({
       )}
     </li>
   );
-}
+});
 
 export function SessionsPage() {
   const gt = useGT();

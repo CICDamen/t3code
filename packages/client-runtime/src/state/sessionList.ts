@@ -14,7 +14,9 @@ import {
   latestProviderTurnTokenUsage,
   type ContextWindowSnapshot,
 } from "./contextWindow.ts";
+import { arrayElementsEqual } from "./entities.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
+import { reuseUnchanged } from "./serverConfigProjection.ts";
 
 export type SessionStatus = "approval" | "input" | "working" | "error";
 
@@ -149,9 +151,18 @@ function usageOf(
   };
 }
 
+const rowKey = (row: Pick<SessionRow, "environmentId" | "threadId">) =>
+  `${row.environmentId}:${row.threadId}`;
+
+/** Pass the previous result so unchanged rows and groups keep their identity and skip re-rendering. */
 export function deriveSessionGroups(
   environments: ReadonlyArray<SessionListEnvironment>,
+  previous: ReadonlyArray<SessionGroup> = [],
 ): ReadonlyArray<SessionGroup> {
+  const previousGroups = new Map(previous.map((group) => [group.environmentId, group] as const));
+  const previousRows = new Map(
+    previous.flatMap((group) => group.rows.map((row) => [rowKey(row), row] as const)),
+  );
   const groups: SessionGroup[] = [];
   for (const environment of environments) {
     const projectTitles = new Map(
@@ -162,7 +173,7 @@ export function deriveSessionGroups(
       const status = sessionStatusOf(thread);
       if (status === null) continue;
       const detail = environment.details.get(thread.id);
-      rows.push({
+      const row: SessionRow = {
         environmentId: environment.environmentId,
         threadId: thread.id,
         projectTitle: projectTitles.get(thread.projectId) ?? null,
@@ -175,16 +186,25 @@ export function deriveSessionGroups(
         usage: usageOf(thread, detail),
         reachable: environment.reachable,
         canStop: environment.reachable && environment.canStop && hasLiveProviderSession(detail),
-      });
+      };
+      rows.push(reuseUnchanged(previousRows.get(rowKey(row)), row));
     }
     if (rows.length === 0) continue;
     rows.sort((left, right) => right.lastActivityAt.localeCompare(left.lastActivityAt));
-    groups.push({
-      environmentId: environment.environmentId,
-      label: environment.label,
-      reachable: environment.reachable,
-      rows,
-    });
+    const before = previousGroups.get(environment.environmentId);
+    groups.push(
+      before !== undefined &&
+        before.label === environment.label &&
+        before.reachable === environment.reachable &&
+        arrayElementsEqual(before.rows, rows)
+        ? before
+        : {
+            environmentId: environment.environmentId,
+            label: environment.label,
+            reachable: environment.reachable,
+            rows,
+          },
+    );
   }
-  return groups;
+  return arrayElementsEqual(previous, groups) ? previous : groups;
 }

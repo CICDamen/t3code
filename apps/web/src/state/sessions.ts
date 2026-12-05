@@ -2,9 +2,12 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   deriveSessionGroups,
   sessionStatusOf,
+  type SessionGroup,
   type SessionRow,
   type SessionThreadDetail,
 } from "@t3tools/client-runtime/state/session-list";
+import { arrayElementsEqual } from "@t3tools/client-runtime/state/entities";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { AuthOrchestrationOperateScope, type ThreadId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -17,11 +20,13 @@ import { environmentSession, sessionHasScope } from "./session";
 import { environmentShell } from "./shell";
 import { environmentThreadShells, environmentThreadStateAtom } from "./threads";
 
-const listedThreadsAtom = Atom.make((get) =>
-  get(environmentThreadShells.threadShellsAtom).filter(
+const listedThreadsAtom = Atom.make((get) => {
+  const listed = get(environmentThreadShells.threadShellsAtom).filter(
     (thread) => sessionStatusOf(thread) !== null,
-  ),
-).pipe(Atom.withLabel("web-session-list-threads"));
+  );
+  const previous = Option.getOrUndefined(get.self<ReadonlyArray<EnvironmentThreadShell>>());
+  return previous !== undefined && arrayElementsEqual(previous, listed) ? previous : listed;
+}).pipe(Atom.withLabel("web-session-list-threads"));
 
 const runningSessionCountAtom = Atom.make((get) => get(listedThreadsAtom).length).pipe(
   Atom.withLabel("web-running-session-count"),
@@ -56,6 +61,7 @@ const sessionGroupsAtom = Atom.make((get) => {
         ),
       };
     }),
+    Option.getOrUndefined(get.self<ReadonlyArray<SessionGroup>>()),
   );
 }).pipe(Atom.withLabel("web-session-groups"));
 

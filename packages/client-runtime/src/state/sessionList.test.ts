@@ -298,6 +298,22 @@ describe("deriveSessionGroups", () => {
     expect(statuses(stopped, null)).toEqual([["was-error", "error", false]]);
   });
 
+  it("keeps unchanged rows and groups when another thread changes", () => {
+    const steady = shell("steady", { status: "running", updatedAt: earlier });
+    const busy = shell("busy", { status: "running", updatedAt: earlier });
+    const previous = deriveSessionGroups([environment([steady, busy])]);
+    const next = deriveSessionGroups(
+      [environment([steady, shell("busy", { status: "running", updatedAt: later })])],
+      previous,
+    );
+
+    const rowOf = (groups: typeof previous, title: string) =>
+      groups[0]?.rows.find((row) => row.title === title);
+    expect(rowOf(next, "steady")).toBe(rowOf(previous, "steady"));
+    expect(rowOf(next, "busy")).not.toBe(rowOf(previous, "busy"));
+    expect(deriveSessionGroups([environment([steady, busy])], previous)).toBe(previous);
+  });
+
   it("keeps an unreachable environment's last-known rows and restores them on reconnect", () => {
     const threads = [shell("working", { status: "running" })];
     const summarize = (reachable: boolean) =>
